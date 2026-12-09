@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import urllib.error
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,29 @@ from graphify.security import (
     _sanitize_metadata_string,
     _sanitize_metadata_value,
 )
+
+
+_REAL_GETADDRINFO = socket.getaddrinfo
+_PINNED_PUBLIC_HOSTS = {"example.com": "93.184.215.14", "arxiv.org": "151.101.3.42"}
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_example_com_dns(monkeypatch):
+    """Resolve the public hosts these tests use without the network.
+
+    validate_url() resolves every hostname to block private ranges, so tests that
+    use example.com / arxiv.org failed wherever DNS is unavailable (sandboxes,
+    offline CI). Pin them to public addresses; every other host still resolves
+    for real, so the private/loopback blocking tests keep exercising the real
+    resolver.
+    """
+    def fake_getaddrinfo(host, *args, **kwargs):
+        if host in _PINNED_PUBLIC_HOSTS:
+            addr = _PINNED_PUBLIC_HOSTS[host]
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (addr, 0))]
+        return _REAL_GETADDRINFO(host, *args, **kwargs)
+
+    monkeypatch.setattr("graphify.security.socket.getaddrinfo", fake_getaddrinfo)
 
 
 # ---------------------------------------------------------------------------

@@ -933,6 +933,25 @@ def test_git_show_validators_skip_cleanly_without_origin_v8(monkeypatch, tmp_pat
     assert "fetch-depth: 0" in out.err
 
 
+def test_v8_unavailable_when_origin_v8_exists_but_baseline_sha_is_missing(monkeypatch, tmp_path):
+    """A shallow clone can carry origin/v8 yet lack the pinned baseline commit.
+
+    The validators read blobs from _V8_BASELINE_SHA, not from origin/v8, so the
+    probe must check that commit; otherwise they crash with a cryptic
+    `git show` error instead of skipping cleanly.
+    """
+    import subprocess as sp
+
+    repo = tmp_path / "shallow-with-v8"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    sp.run(["git", "init", "-q", str(repo)], check=True)
+    sp.run(git + ["commit", "-q", "--allow-empty", "-m", "tip"], check=True)
+    sp.run(git + ["update-ref", "refs/remotes/origin/v8", "HEAD"], check=True)
+    monkeypatch.setattr(gen, "REPO_ROOT", repo)
+    assert gen._v8_available() is False
+
+
 def test_audit_allowlist_documents_only_consolidations():
     """The allowlist holds only the wave-2/3 consolidations, nothing genuine.
 
