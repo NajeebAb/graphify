@@ -860,9 +860,12 @@ def _v8_available() -> bool:
     does not fetch that ref, so the validators set fetch-depth: 0 to fetch it.
     This probe lets the CLI skip with a clear, actionable message (rather than
     crash with a cryptic git error) when the ref is genuinely unreachable.
+
+    The validators read blobs from the pinned _V8_BASELINE_SHA, so that commit is
+    what gets probed: a shallow clone can have origin/v8 yet lack the baseline.
     """
     result = subprocess.run(
-        ["git", "rev-parse", "--verify", "--quiet", "origin/v8"],
+        ["git", "rev-parse", "--verify", "--quiet", f"{_V8_BASELINE_SHA}^{{commit}}"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -1704,14 +1707,14 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv if argv is not None else sys.argv[1:])
     platforms = load_platforms()
 
-    # The git-show validators read origin/v8. On a shallow checkout that ref is
-    # absent; skip with a clear, actionable message instead of crashing. CI fixes
+    # The git-show validators read the pinned v8 baseline commit. On a shallow
+    # checkout it is absent; skip with a clear, actionable message instead of crashing. CI fixes
     # this for real by setting fetch-depth: 0 so the validators actually run.
     _GIT_SHOW_VALIDATORS = (args.audit_coverage, args.monolith_roundtrip, args.always_on_roundtrip)
     if any(_GIT_SHOW_VALIDATORS) and not _v8_available():
         print(
-            "SKIPPED: origin/v8 is not fetchable in this checkout, so the git-show "
-            "validators cannot run. On CI, set fetch-depth: 0 on this job (actions/"
+            "SKIPPED: the v8 baseline commit is not in this checkout (shallow clone?), "
+            "so the git-show validators cannot run. On CI, set fetch-depth: 0 on this job (actions/"
             "checkout) so origin/v8 is fetched and the validators run for real.",
             file=sys.stderr,
         )
