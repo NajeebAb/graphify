@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>هايلاين كتشن | صمّم مطبخك بالـ 3D</title>
+  <meta name="description" content="هايلاين كتشن — اختر تصميم مطبخك بتقنية ثلاثية الأبعاد، خصّص الألوان والرخام، وأرسل طلبك ليتواصل معك فريقنا لقياس المطبخ.">
+  <meta name="theme-color" content="#141414">
+  <meta property="og:title" content="هايلاين كتشن | صمّم مطبخك بالـ 3D">
+  <meta property="og:description" content="اختر تصميم مطبخك بالـ 3D وأرسل طلبك — نجيك ونقيس.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js","three/addons/":"/vendor/addons/"}}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a href="#top" class="logo" aria-label="هايلاين كتشن">
+        <span class="logo-mark">H</span>
+        <span class="logo-text"><b>هايلاين كتشن</b><small>HIGHLINE KITCHEN</small></span>
+      </a>
+      <nav class="nav" id="nav">
+        <a href="#designs">التصاميم</a>
+        <a href="#studio">صمّم مطبخك</a>
+        <a href="#how">كيف نعمل</a>
+        <a href="#order">اطلب زيارة</a>
+      </nav>
+      <a href="#order" class="btn btn-gold btn-sm">اطلب زيارة قياس</a>
+      <button class="burger" id="burger" aria-label="القائمة"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-3d">
+        <canvas id="heroCanvas" aria-label="مطبخ ثلاثي الأبعاد"></canvas>
+        <div class="fallback" hidden>عرض الـ 3D غير مدعوم في هذا المتصفح — بس تقدر تختار التصميم وترسل طلبك عادي 👇</div>
+        <span class="hint-3d">↻ اسحب لتدوير المطبخ</span>
+      </div>
+      <div class="wrap hero-copy">
+        <span class="eyebrow">مطابخ حديثة • تصميم ثلاثي الأبعاد</span>
+        <h1>شوف مطبخك <em class="nw">بالـ 3D</em><br>قبل لا يتنفّذ</h1>
+        <p>اختر التصميم اللي يعجبك، غيّر الألوان والرخام وشكل المطبخ بلمسة، وأرسل طلبك — فريقنا يتواصل معك ويجيك لقياس المطبخ.</p>
+        <div class="hero-cta">
+          <a href="#studio" class="btn btn-gold">ابدأ تصميم مطبخك</a>
+          <a href="#designs" class="btn btn-ghost">تصفّح التصاميم</a>
+        </div>
+        <ul class="hero-points">
+          <li><b>6</b> أنماط تصميم</li>
+          <li><b>3D</b> عرض تفاعلي</li>
+          <li><b>📏</b> قياس في موقعك</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- DESIGNS -->
+    <section id="designs" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">مجموعتنا</span>
+          <h2>اختر النمط اللي يشبهك</h2>
+          <p>كل تصميم تقدر تخصصه بالكامل في استوديو التصميم.</p>
+        </div>
+        <div class="designs-grid" id="designsGrid"></div>
+      </div>
+    </section>
+
+    <!-- STUDIO -->
+    <section id="studio" class="section studio-section">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">استوديو التصميم</span>
+          <h2>صمّم مطبخك بنفسك</h2>
+          <p>كل تغيير يظهر مباشرة. لف المطبخ بإصبعك أو الماوس، وقرّب للتفاصيل.</p>
+        </div>
+        <div class="studio">
+          <div class="studio-view">
+            <canvas id="studioCanvas" aria-label="استوديو تصميم المطبخ"></canvas>
+            <div class="fallback" hidden>عرض الـ 3D غير مدعوم في هذا المتصفح</div>
+            <div class="studio-tools">
+              <button class="chip-btn" id="resetView" type="button">⟲ إعادة الزاوية</button>
+              <span class="studio-label" id="studioLabel"></span>
+            </div>
+          </div>
+          <aside class="studio-panel">
+            <div class="opt-group">
+              <h3>النمط</h3>
+              <div class="chips" id="optStyle"></div>
+            </div>
+            <div class="opt-group">
+              <h3>شكل المطبخ</h3>
+              <div class="chips" id="optLayout"></div>
+            </div>
+            <div class="opt-group">
+              <h3>لون الخزائن <span class="opt-val" id="valCabinet"></span></h3>
+              <div class="swatches" id="optCabinet"></div>
+            </div>
+            <div class="opt-group">
+              <h3>سطح العمل <span class="opt-val" id="valCounter"></span></h3>
+              <div class="swatches" id="optCounter"></div>
+            </div>
+            <button class="btn btn-gold btn-block" id="useDesign" type="button">أعجبني — اطلب هذا التصميم ←</button>
+            <p class="small-note">ما فيه أي التزام: الطلب يعني إن فريقنا يتواصل معك لتحديد موعد القياس.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW -->
+    <section id="how" class="section how">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">خطوات بسيطة</span>
+          <h2>من الفكرة إلى مطبخ جاهز</h2>
+        </div>
+        <ol class="steps">
+          <li><span>1</span><h3>اختر تصميمك</h3><p>تصفّح الأنماط وخصّص الألوان والرخام بالـ 3D.</p></li>
+          <li><span>2</span><h3>أرسل طلبك</h3><p>تعبّي بياناتك في دقيقة، والتصميم ينرسل مع الطلب تلقائياً.</p></li>
+          <li><span>3</span><h3>نتواصل ونقيس</h3><p>موظفنا يتصل فيك ويحدد موعد زيارة لقياس مساحة المطبخ بدقة.</p></li>
+          <li><span>4</span><h3>نصنّع ونركّب</h3><p>نعتمد التصميم النهائي معك، ونصنّع ونركّب مطبخك.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ORDER -->
+    <section id="order" class="section order-section">
+      <div class="wrap order">
+        <div class="order-summary">
+          <span class="eyebrow">طلبك</span>
+          <h2>اطلب زيارة قياس</h2>
+          <p>عبّي البيانات، وفريقنا يتواصل معك <b id="respTime"></b>.</p>
+          <div class="chosen">
+            <img id="chosenImg" alt="التصميم المختار" hidden>
+            <div class="chosen-ph" id="chosenPh">التصميم المختار يظهر هنا</div>
+            <div class="chosen-meta">
+              <small>التصميم المختار</small>
+              <b id="chosenText">—</b>
+              <a href="#studio" class="link">تعديل التصميم</a>
+            </div>
+          </div>
+        </div>
+
+        <form id="orderForm" class="form" novalidate>
+          <p class="hp" aria-hidden="true"><label>لا تعبّي هذا الحقل <input name="website" tabindex="-1" autocomplete="off"></label></p>
+          <div class="field">
+            <label for="f-name">الاسم الكامل *</label>
+            <input id="f-name" name="name" required maxlength="80" autocomplete="name" placeholder="مثال: محمد العتيبي">
+            <small class="err" data-for="name">اكتب اسمك (حرفين على الأقل)</small>
+          </div>
+          <div class="field">
+            <label for="f-phone">رقم الجوال *</label>
+            <input id="f-phone" name="phone" required inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr">
+            <small class="err" data-for="phone">اكتب رقم جوال سعودي صحيح يبدأ بـ 05</small>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="f-city">المدينة *</label>
+              <select id="f-city" name="city" required><option value="">اختر المدينة</option></select>
+              <small class="err" data-for="city">اختر المدينة</small>
+            </div>
+            <div class="field">
+              <label for="f-district">الحي</label>
+              <input id="f-district" name="district" maxlength="60" placeholder="مثال: النرجس">
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="f-area">مساحة المطبخ التقريبية (م²)</label>
+              <input id="f-area" name="area" inputmode="decimal" placeholder="اختياري — مثال: 12">
+              <small class="err" data-for="area">اكتب رقم بين 1 و 200، أو اتركه فاضي</small>
+            </div>
+            <div class="field">
+              <label for="f-time">أفضل وقت للتواصل</label>
+              <select id="f-time" name="contactTime"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-notes">ملاحظات</label>
+            <textarea id="f-notes" name="notes" rows="3" maxlength="1000" placeholder="أي تفاصيل تحب نعرفها: ميزانية تقريبية، أجهزة مدمجة، موعد مناسب للزيارة..."></textarea>
+          </div>
+          <button class="btn btn-gold btn-block btn-lg" id="submitBtn" type="submit">أرسل طلبي</button>
+          <p class="form-error" id="formError" hidden></p>
+          <p class="small-note">بإرسال الطلب أنت توافق إن فريق هايلاين كتشن يتواصل معك بخصوص طلبك.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-in">
+      <div>
+        <a href="#top" class="logo logo-light"><span class="logo-mark">H</span><span class="logo-text"><b>هايلاين كتشن</b><small>HIGHLINE KITCHEN</small></span></a>
+        <p>تصميم وتنفيذ مطابخ عصرية بلمسة فاخرة.</p>
+      </div>
+      <div class="footer-contact">
+        <a id="footWa" target="_blank" rel="noopener">واتساب</a>
+        <a id="footPhone"></a>
+        <a id="footEmail"></a>
+      </div>
+    </div>
+    <div class="wrap copy">© <span id="year"></span> هايلاين كتشن. جميع الحقوق محفوظة.</div>
+  </footer>
+
+  <a class="wa-float" id="waFloat" target="_blank" rel="noopener" aria-label="تواصل واتساب">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.5 6.5 0 0 0 1.3 3.4 14.8 14.8 0 0 0 5.7 5c2.1.9 2.9 1 4 .8.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.3z"/></svg>
+  </a>
+
+  <!-- Success dialog -->
+  <dialog id="successDlg" class="dlg">
+    <div class="dlg-in">
+      <div class="dlg-icon">✓</div>
+      <h2>تم استلام طلبك!</h2>
+      <p>رقم طلبك: <b id="orderIdOut" dir="ltr"></b></p>
+      <p>فريقنا بيتواصل معك <span id="respTime2"></span> لتحديد موعد قياس المطبخ.</p>
+      <a class="btn btn-wa btn-block" id="waAfter" target="_blank" rel="noopener">تابع طلبك على واتساب</a>
+      <button class="btn btn-ghost-dark btn-block" id="closeDlg" type="button">تمام</button>
+    </div>
+  </dialog>
+
+  <!-- Netlify Forms: static copy used for email notifications (filled by JS) -->
+  <form name="order-notification" method="POST" data-netlify="true" netlify-honeypot="website" hidden>
+    <input type="hidden" name="subject" value="طلب مطبخ جديد - هايلاين كتشن">
+    <input name="orderId"><input name="name"><input name="phone"><input name="city"><input name="district">
+    <input name="area"><input name="contactTime"><input name="design"><textarea name="notes"></textarea>
+    <input name="dashboard"><input name="website">
+  </form>
+
+  <canvas id="thumbCanvas" class="thumb-canvas" width="600" height="400" aria-hidden="true"></canvas>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

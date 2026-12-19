@@ -1,0 +1,75 @@
+// HTTP handlers with an injectable store so they can be tested without Netlify.
+import { validateOrder, makeOrderId, applyUpdate } from './orders-core.mjs';
+import { verifyToken, checkPassword, signToken } from './auth.mjs';
+
+const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
+const ID_RE = /^HK-\d{6}-[A-Z0-9]{4}$/;
+
+/** store: { get(key) -> obj|null, set(key, obj), list() -> keys[], delete(key) } */
+export function createOrdersHandler(store, getSecret) {
+  const authed = (req) => {
+    const h = req.headers.get('authorization') || '';
+    return verifyToken(h.replace(/^Bearer\s+/i, ''), getSecret());
+  };
+
+  return async (req, params = {}) => {
+    const id = params.id;
+    if (id && !ID_RE.test(id)) return json({ error: 'not_found' }, 404);
+
+    if (req.method === 'POST' && !id) {
+      let body;
+      try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+      const r = validateOrder(body);
+      if (!r.ok) return json({ error: 'invalid', fields: r.errors }, 400);
+      let orderId;
+      for (let i = 0; i < 5; i++) {
+        orderId = makeOrderId();
+        if (!(await store.get(orderId))) break;
+      }
+      const order = { id: orderId, ...r.order, status: 'new', staffNotes: '', measureDate: '', createdAt: new Date().toISOString() };
+      await store.set(orderId, order);
+      return json({ id: orderId }, 201);
+    }
+
+    if (!authed(req)) return json({ error: 'unauthorized' }, 401);
+
+    if (req.method === 'GET' && !id) {
+      const keys = await store.list();
+      const orders = (await Promise.all(keys.map((k) => store.get(k)))).filter(Boolean)
+        .map(({ snapshot, ...o }) => ({ ...o, hasSnapshot: !!snapshot }))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return json({ orders });
+    }
+
+    const order = id ? await store.get(id) : null;
+    if (!order) return json({ error: 'not_found' }, 404);
+
+    if (req.method === 'GET') return json({ order });
+    if (req.method === 'PATCH') {
+      let patch;
+      try { patch = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+      let next;
+      try { next = applyUpdate(order, patch); } catch (e) { return json({ error: e.message }, 400); }
+      await store.set(id, next);
+      const { snapshot, ...rest } = next;
+      return json({ order: rest });
+    }
+    if (req.method === 'DELETE') { await store.delete(id); return json({ ok: true }); }
+    return json({ error: 'method' }, 405);
+  };
+}
+
+export function createLoginHandler(getSecret) {
+  return async (req) => {
+    if (req.method !== 'POST') return json({ error: 'method' }, 405);
+    const secret = getSecret();
+    if (!secret) return json({ error: 'not_configured' }, 503);
+    let body = {};
+    try { body = await req.json(); } catch {}
+    if (!checkPassword(body.password, secret)) {
+      await new Promise((r) => setTimeout(r, 400)); // slow down guessing
+      return json({ error: 'wrong_password' }, 401);
+    }
+    return json({ token: signToken(secret) });
+  };
+}

@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizePhone, validateOrder, makeOrderId, STATUSES, applyUpdate } from '../netlify/lib/orders-core.mjs';
+import { signToken, verifyToken, checkPassword } from '../netlify/lib/auth.mjs';
+
+test('normalizePhone accepts Saudi formats', () => {
+  for (const p of ['0551234567', '551234567', '+966551234567', '00966551234567', '966551234567', '055 123 4567', '055-123-4567'])
+    assert.equal(normalizePhone(p), '966551234567', p);
+});
+test('normalizePhone converts Arabic-Indic digits', () => {
+  assert.equal(normalizePhone('٠٥٥١٢٣٤٥٦٧'), '966551234567');
+  assert.equal(normalizePhone('۰۵۵۱۲۳۴۵۶۷'), '966551234567');
+});
+test('normalizePhone rejects junk', () => {
+  for (const p of ['', '123', '0451234567', 'abc', null, undefined, '05512345678'])
+    assert.equal(normalizePhone(p), null, String(p));
+});
+
+const good = { name: 'محمد أحمد', phone: '0551234567', city: 'الرياض', district: 'النرجس', area: '12', contactTime: 'مساءً',
+  notes: 'ابغى رخام أبيض', design: { style: 'modern', layout: 'l', cabinet: 'white', counter: 'calacatta' } };
+
+test('validateOrder accepts a good order and normalizes', () => {
+  const r = validateOrder(good);
+  assert.equal(r.ok, true);
+  assert.equal(r.order.phone, '966551234567');
+  assert.equal(r.order.area, 12);
+  assert.equal(r.order.design.layout, 'l');
+});
+test('validateOrder requires name, phone, city', () => {
+  const r = validateOrder({});
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.includes('name') && r.errors.includes('phone') && r.errors.includes('city'));
+});
+test('validateOrder rejects bad area and long notes', () => {
+  assert.equal(validateOrder({ ...good, area: '9999' }).ok, false);
+  assert.equal(validateOrder({ ...good, notes: 'x'.repeat(1001) }).ok, false);
+});
+test('validateOrder drops oversized or non-image snapshot but keeps order', () => {
+  const big = 'data:image/jpeg;base64,' + 'A'.repeat(600_000);
+  let r = validateOrder({ ...good, snapshot: big });
+  assert.equal(r.ok, true); assert.equal(r.order.snapshot, '');
+  r = validateOrder({ ...good, snapshot: 'javascript:alert(1)' });
+  assert.equal(r.ok, true); assert.equal(r.order.snapshot, '');
+  r = validateOrder({ ...good, snapshot: 'data:image/jpeg;base64,/9j/AAA=' });
+  assert.equal(r.order.snapshot, 'data:image/jpeg;base64,/9j/AAA=');
+});
+test('validateOrder ignores unknown design values and honeypot', () => {
+  const r = validateOrder({ ...good, design: { style: '<script>', layout: 'zzz' } });
+  assert.equal(r.ok, true);
+  assert.equal(r.order.design.style, '');
+  assert.equal(validateOrder({ ...good, website: 'spam' }).ok, false);
+});
+
+test('makeOrderId format', () => {
+  const id = makeOrderId(new Date('2026-12-19T10:00:00Z'), () => 0);
+  assert.equal(id, 'HK-261219-2222');
+  assert.match(makeOrderId(new Date()), /^HK-\d{6}-[23456789A-HJ-NP-Z]{4}$/);
+});
+
+test('applyUpdate validates status, notes, date', () => {
+  const o = { id: 'HK-1', status: 'new' };
+  const u = applyUpdate(o, { status: 'scheduled', staffNotes: 'اتصلت', measureDate: '2026-12-22T16:00' });
+  assert.equal(u.status, 'scheduled'); assert.equal(u.staffNotes, 'اتصلت'); assert.equal(u.measureDate, '2026-12-22T16:00');
+  assert.ok(u.updatedAt);
+  assert.throws(() => applyUpdate(o, { status: 'hacked' }));
+  assert.throws(() => applyUpdate(o, { measureDate: 'tomorrow' }));
+  assert.deepEqual(STATUSES, ['new', 'contacted', 'scheduled', 'measured', 'closed', 'cancelled']);
+});
+
+test('tokens: valid, expired, tampered, wrong secret', () => {
+  const now = 1_800_000_000_000;
+  const t = signToken('s3cret', now);
+  assert.equal(verifyToken(t, 's3cret', now + 1000), true);
+  assert.equal(verifyToken(t, 's3cret', now + 8 * 864e5), false);
+  assert.equal(verifyToken(t + 'x', 's3cret', now), false);
+  assert.equal(verifyToken(t, 'other', now), false);
+  assert.equal(verifyToken('', 's3cret', now), false);
+  assert.equal(verifyToken(null, 's3cret', now), false);
+});
+test('checkPassword', () => {
+  assert.equal(checkPassword('abc', 'abc'), true);
+  assert.equal(checkPassword('abd', 'abc'), false);
+  assert.equal(checkPassword('', ''), false);
+  assert.equal(checkPassword('abc', undefined), false);
+});

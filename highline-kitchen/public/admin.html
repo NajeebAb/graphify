@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>لوحة الطلبات | هايلاين كتشن</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+  <!-- LOGIN -->
+  <section id="loginView" class="login" hidden>
+    <form id="loginForm" class="login-card">
+      <span class="logo-mark big">H</span>
+      <h1>لوحة طلبات هايلاين كتشن</h1>
+      <p>خاصة بالموظفين</p>
+      <div class="field">
+        <label for="pw">كلمة المرور</label>
+        <input id="pw" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-gold btn-block" id="loginBtn">دخول</button>
+      <p class="form-error" id="loginErr" hidden></p>
+    </form>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashView" hidden>
+    <header class="topbar">
+      <div class="wrap topbar-in">
+        <a href="/" class="logo" target="_blank"><span class="logo-mark">H</span><span class="logo-text"><b>لوحة الطلبات</b><small>HIGHLINE KITCHEN</small></span></a>
+        <div class="top-actions">
+          <span class="sync" id="syncInfo"></span>
+          <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button">↻ تحديث</button>
+          <button class="btn btn-ghost btn-sm" id="csvBtn" type="button">⇩ تصدير Excel</button>
+          <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">خروج</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap dash">
+      <div class="stats" id="stats"></div>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="ابحث بالاسم، الجوال، رقم الطلب، المدينة...">
+        <select id="sort">
+          <option value="new">الأحدث أولاً</option>
+          <option value="old">الأقدم أولاً</option>
+          <option value="measure">حسب موعد القياس</option>
+        </select>
+      </div>
+      <div class="orders" id="orders"></div>
+      <p class="empty" id="empty" hidden>لا توجد طلبات مطابقة.</p>
+    </main>
+  </section>
+
+  <!-- ORDER DRAWER -->
+  <dialog id="drawer" class="drawer">
+    <div class="drawer-in">
+      <div class="drawer-head">
+        <div>
+          <small>طلب رقم</small>
+          <h2 id="dId" dir="ltr"></h2>
+        </div>
+        <button class="x" id="dClose" type="button" aria-label="إغلاق">✕</button>
+      </div>
+      <img id="dImg" class="d-img" alt="تصميم العميل" hidden>
+      <div class="d-actions">
+        <a class="btn btn-gold" id="dCall">📞 اتصال</a>
+        <a class="btn btn-wa" id="dWa" target="_blank" rel="noopener">واتساب العميل</a>
+      </div>
+      <dl class="d-info" id="dInfo"></dl>
+      <form id="dForm" class="d-form">
+        <div class="field">
+          <label for="dStatus">حالة الطلب</label>
+          <select id="dStatus"></select>
+        </div>
+        <div class="field">
+          <label for="dMeasure">موعد زيارة القياس</label>
+          <input id="dMeasure" type="datetime-local">
+        </div>
+        <div class="field">
+          <label for="dNotes">ملاحظات الموظف</label>
+          <textarea id="dNotes" rows="4" maxlength="2000" placeholder="مثال: تم الاتصال، العميل يفضّل الزيارة يوم السبت..."></textarea>
+        </div>
+        <button class="btn btn-gold btn-block" id="dSave">حفظ التغييرات</button>
+        <p class="saved" id="dSaved" hidden>✓ تم الحفظ</p>
+        <button class="btn-del" id="dDelete" type="button">حذف الطلب</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>
