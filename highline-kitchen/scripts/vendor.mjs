@@ -1,9 +1,19 @@
-// Copies the Three.js files the site needs from node_modules into public/vendor.
-import { cpSync, mkdirSync } from 'node:fs';
+// Copies the Three.js files the site needs (and their relative imports) into public/vendor.
+import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
 const src = 'node_modules/three';
-mkdirSync('public/vendor/addons/controls', { recursive: true });
-mkdirSync('public/vendor/addons/environments', { recursive: true });
+const entry = ['controls/OrbitControls.js', 'environments/RoomEnvironment.js', 'geometries/RoundedBoxGeometry.js',
+  'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/OutputPass.js',
+  'postprocessing/UnrealBloomPass.js', 'lights/RectAreaLightUniformsLib.js'];
+rmSync('public/vendor', { recursive: true, force: true });
+mkdirSync('public/vendor/addons', { recursive: true });
 cpSync(`${src}/build/three.module.min.js`, 'public/vendor/three.module.min.js');
-cpSync(`${src}/examples/jsm/controls/OrbitControls.js`, 'public/vendor/addons/controls/OrbitControls.js');
-cpSync(`${src}/examples/jsm/environments/RoomEnvironment.js`, 'public/vendor/addons/environments/RoomEnvironment.js');
-console.log('vendored three', JSON.parse((await import('node:fs')).readFileSync(`${src}/package.json`)).version);
+const seen = new Set(), queue = [...entry];
+while (queue.length) {
+  const rel = normalize(queue.shift());
+  if (seen.has(rel)) continue; seen.add(rel);
+  const from = join(src, 'examples/jsm', rel), to = join('public/vendor/addons', rel);
+  mkdirSync(dirname(to), { recursive: true }); cpSync(from, to);
+  for (const m of readFileSync(from, 'utf8').matchAll(/from\s+'(\.{1,2}\/[^']+)'/g)) queue.push(join(dirname(rel), m[1]));
+}
+console.log('vendored three', JSON.parse(readFileSync(`${src}/package.json`)).version, [...seen].join(', '));

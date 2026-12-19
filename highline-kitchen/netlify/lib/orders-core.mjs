@@ -51,6 +51,8 @@ export function validateOrder(body) {
     layout: LAYOUTS.includes(d.layout) ? d.layout : '',
     cabinet: slug(d.cabinet),
     counter: slug(d.counter),
+    floor: slug(d.floor),
+    wall: slug(d.wall),
   };
 
   let snapshot = '';

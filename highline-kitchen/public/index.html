@@ -75,15 +75,27 @@
         <div class="section-head">
           <span class="eyebrow">استوديو التصميم</span>
           <h2>صمّم مطبخك بنفسك</h2>
-          <p>كل تغيير يظهر مباشرة. لف المطبخ بإصبعك أو الماوس، وقرّب للتفاصيل.</p>
+          <p>غيّر الخزائن والرخام والأرضية والجدران، وشوف مطبخك بإضاءة النهار أو المساء. لف المطبخ بإصبعك أو الماوس وقرّب للتفاصيل.</p>
         </div>
         <div class="studio">
-          <div class="studio-view">
+          <div class="studio-view" id="studioView">
             <canvas id="studioCanvas" aria-label="استوديو تصميم المطبخ"></canvas>
             <div class="fallback" hidden>عرض الـ 3D غير مدعوم في هذا المتصفح</div>
-            <div class="studio-tools">
-              <button class="chip-btn" id="resetView" type="button">⟲ إعادة الزاوية</button>
+            <div class="loading" id="studioLoading"><span class="spinner"></span>جاري تجهيز المطبخ...</div>
+            <div class="studio-tools tools-3d">
               <span class="studio-label" id="studioLabel"></span>
+              <div class="tool-row">
+                <div class="seg" id="moodSeg" role="group" aria-label="الإضاءة">
+                  <button type="button" data-mood="day" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>نهاري</button>
+                  <button type="button" data-mood="evening" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>مسائي</button>
+                </div>
+                <button class="icon-btn" id="fullBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+              </div>
+            </div>
+            <div class="seg seg-views tools-3d" id="viewSeg" role="group" aria-label="زاوية العرض">
+              <button type="button" data-view="overview" aria-pressed="true">منظر عام</button>
+              <button type="button" data-view="close" aria-pressed="false">قريب</button>
+              <button type="button" data-view="top" aria-pressed="false">من فوق</button>
             </div>
           </div>
           <aside class="studio-panel">
@@ -103,8 +115,18 @@
               <h3>سطح العمل <span class="opt-val" id="valCounter"></span></h3>
               <div class="swatches" id="optCounter"></div>
             </div>
-            <button class="btn btn-gold btn-block" id="useDesign" type="button">أعجبني — اطلب هذا التصميم ←</button>
-            <p class="small-note">ما فيه أي التزام: الطلب يعني إن فريقنا يتواصل معك لتحديد موعد القياس.</p>
+            <div class="opt-group">
+              <h3>الأرضية <span class="opt-val" id="valFloor"></span></h3>
+              <div class="swatches tiles" id="optFloor"></div>
+            </div>
+            <div class="opt-group">
+              <h3>لون الجدران <span class="opt-val" id="valWall"></span></h3>
+              <div class="swatches" id="optWall"></div>
+            </div>
+            <div class="panel-cta">
+              <button class="btn btn-gold btn-block" id="useDesign" type="button">أعجبني — اطلب هذا التصميم ←</button>
+              <p class="small-note">ما فيه أي التزام: الطلب يعني إن فريقنا يتواصل معك لتحديد موعد القياس.</p>
+            </div>
           </aside>
         </div>
       </div>
@@ -142,6 +164,11 @@
               <a href="#studio" class="link">تعديل التصميم</a>
             </div>
           </div>
+          <a class="visit" id="visitCard" target="_blank" rel="noopener">
+            <span class="visit-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg></span>
+            <span><b>تفضّل بزيارة معرضنا</b><small>شوف الخامات والألوان على الطبيعة — افتح الموقع في الخرائط</small></span>
+            <span class="visit-go">←</span>
+          </a>
         </div>
 
         <form id="orderForm" class="form" novalidate>
@@ -200,6 +227,7 @@
         <a id="footWa" target="_blank" rel="noopener">واتساب</a>
         <a id="footPhone"></a>
         <a id="footEmail"></a>
+        <a id="footMap" target="_blank" rel="noopener">موقعنا على الخريطة</a>
       </div>
     </div>
     <div class="wrap copy">© <span id="year"></span> هايلاين كتشن. جميع الحقوق محفوظة.</div>

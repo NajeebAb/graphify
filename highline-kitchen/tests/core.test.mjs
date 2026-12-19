@@ -26,6 +26,12 @@ test('validateOrder accepts a good order and normalizes', () => {
   assert.equal(r.order.area, 12);
   assert.equal(r.order.design.layout, 'l');
 });
+test('validateOrder keeps floor and wall choices', () => {
+  const r = validateOrder({ ...good, design: { ...good.design, floor: 'herringbone', wall: 'warm-white' } });
+  assert.equal(r.order.design.floor, 'herringbone');
+  assert.equal(r.order.design.wall, 'warm-white');
+  assert.equal(validateOrder({ ...good, design: { floor: 'Bad Floor!' } }).order.design.floor, '');
+});
 test('validateOrder requires name, phone, city', () => {
   const r = validateOrder({});
   assert.equal(r.ok, false);

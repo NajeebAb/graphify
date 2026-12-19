@@ -1,4 +1,4 @@
-import { STYLES, LAYOUTS, CABINETS, COUNTERS, resolveDesign, describeDesign } from './designs.js';
+import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, resolveDesign, describeDesign } from './designs.js';
 import { CONFIG } from './config.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -16,6 +16,7 @@ const waGeneral = waLink(CONFIG.whatsapp, `السلام عليكم، أبغى ا
 $('#waFloat').href = waGeneral; $('#footWa').href = waGeneral;
 $('#footPhone').href = 'tel:+' + CONFIG.whatsapp; $('#footPhone').textContent = CONFIG.phoneDisplay; $('#footPhone').dir = 'ltr';
 $('#footEmail').href = 'mailto:' + CONFIG.email; $('#footEmail').textContent = CONFIG.email;
+if (CONFIG.mapUrl) { $('#footMap').href = CONFIG.mapUrl; $('#visitCard').href = CONFIG.mapUrl; } else { $('#footMap').remove(); $('#visitCard').remove(); }
 for (const c of CONFIG.cities) $('#f-city').append(el('option', { value: c, textContent: c }));
 for (const t of CONFIG.contactTimes) $('#f-time').append(el('option', { value: t, textContent: t }));
 $('#burger').addEventListener('click', () => $('#nav').classList.toggle('open'));
@@ -57,13 +58,23 @@ chipGroup($('#optCounter'), COUNTERS, 'counter', (id, c) => {
   const b = el('button', { className: 'swatch', title: c.nameAr, ariaLabel: c.nameAr });
   b.style.background = c.swatch; return b;
 });
+chipGroup($('#optFloor'), FLOORS, 'floor', (id, f) => {
+  const b = el('button', { className: 'swatch', title: f.nameAr, ariaLabel: f.nameAr });
+  b.style.background = f.swatch; return b;
+});
+chipGroup($('#optWall'), WALLS, 'wall', (id, w) => {
+  const b = el('button', { className: 'swatch', title: w.nameAr, ariaLabel: w.nameAr });
+  b.style.background = w.color; return b;
+});
 
+const GROUPS = [['#optStyle', 'style'], ['#optLayout', 'layout'], ['#optCabinet', 'cabinet'], ['#optCounter', 'counter'], ['#optFloor', 'floor'], ['#optWall', 'wall']];
 function syncUI() {
   const d = state.design;
-  for (const [sel, key] of [['#optStyle', 'style'], ['#optLayout', 'layout'], ['#optCabinet', 'cabinet'], ['#optCounter', 'counter']])
-    for (const b of $(sel).children) b.setAttribute('aria-pressed', String(b.dataset.id === d[key]));
+  for (const [sel, key] of GROUPS) for (const b of $(sel).children) b.setAttribute('aria-pressed', String(b.dataset.id === d[key]));
   $('#valCabinet').textContent = CABINETS[d.cabinet].nameAr;
   $('#valCounter').textContent = COUNTERS[d.counter].nameAr;
+  $('#valFloor').textContent = FLOORS[d.floor].nameAr;
+  $('#valWall').textContent = WALLS[d.wall].nameAr;
   $('#studioLabel').textContent = `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
   $('#chosenText').textContent = describeDesign(d);
 }
@@ -84,17 +95,33 @@ function captureSnapshot() {
 }
 
 $('#useDesign').addEventListener('click', () => { captureSnapshot(); $('#order').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#f-name').focus({ preventScroll: true }), 700); });
-$('#resetView').addEventListener('click', () => studio && studio.resetView());
+
+// viewer controls: lighting mood, camera views, fullscreen
+const press = (seg, attr, val) => { for (const b of $(seg).children) b.setAttribute('aria-pressed', String(b.dataset[attr] === val)); };
+$('#moodSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !studio) return;
+  studio.setMood(b.dataset.mood); press('#moodSeg', 'mood', b.dataset.mood);
+});
+$('#viewSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !studio) return;
+  studio.setView(b.dataset.view); press('#viewSeg', 'view', b.dataset.view);
+});
+$('#studioCanvas').addEventListener('pointerdown', () => press('#viewSeg', 'view', '')); // free orbit: no preset active
+const view = $('#studioView');
+if (!document.fullscreenEnabled) $('#fullBtn').hidden = true;
+$('#fullBtn').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen()).catch(() => {}));
 
 // ---------- 3D ----------
 async function init3D() {
-  const { webglAvailable, createKitchenViewer } = await import('./kitchen3d.js');
+  const { webglAvailable, createKitchenViewer, preloadLighting } = await import('./kitchen3d.js');
   if (!webglAvailable()) throw new Error('no webgl');
-  hero = createKitchenViewer($('#heroCanvas'), { sway: true });
+  await preloadLighting();
+  hero = createKitchenViewer($('#heroCanvas'), { sway: true, mood: 'evening' });
   hero.setDesign({ style: 'modern', layout: 'island' });
   studio = createKitchenViewer($('#studioCanvas'));
   studio.setDesign(state.design);
   has3D = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => $('#studioLoading').classList.add('done')));
   // thumbnails, one at a time when the browser is idle
   setTimeout(() => {
     const thumbs = createKitchenViewer($('#thumbCanvas'), { interactive: false });
@@ -115,7 +142,7 @@ async function init3D() {
 init3D().catch((e) => {
   console.warn('3D disabled:', e.message);
   document.querySelectorAll('.fallback').forEach((f) => (f.hidden = false));
-  document.querySelectorAll('#heroCanvas, #studioCanvas, .hint-3d, #resetView').forEach((n) => (n.hidden = true));
+  document.querySelectorAll('#heroCanvas, #studioCanvas, .hint-3d, .tools-3d, #studioLoading').forEach((n) => (n.hidden = true));
   $('#thumbCanvas')?.remove();
 });
 syncUI();
