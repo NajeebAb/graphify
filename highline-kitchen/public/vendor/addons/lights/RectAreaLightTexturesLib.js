@@ -8,7 +8,7 @@ import {
 	NearestFilter,
 	RGBAFormat,
 	UVMapping
-} from 'three';
+} from '/vendor/three.module.min.js';
 
 /**
  * Uniforms library for RectAreaLight shared webgl shaders

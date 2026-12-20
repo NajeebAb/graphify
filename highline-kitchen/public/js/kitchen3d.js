@@ -1,13 +1,13 @@
 // Procedural 3D kitchen viewer (Three.js). Units are meters.
 // World: floor y=0, back wall plane z=0, left wall plane x=0; the room opens toward +x/+z.
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import * as THREE from '/vendor/three.module.min.js';
+import { OrbitControls } from '/vendor/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from '/vendor/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from '/vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '/vendor/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from '/vendor/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { resolveDesign } from './designs.js';
 import { setTextureScale } from './3d/textures.js';
 import { createPalette } from './3d/kit.js';
@@ -80,7 +80,7 @@ let areaLightsReady = false;
 export async function preloadLighting(quality = defaultQuality()) {
   if (quality !== 'high' || areaLightsReady) return;
   try {
-    const { RectAreaLightUniformsLib } = await import('three/addons/lights/RectAreaLightUniformsLib.js');
+    const { RectAreaLightUniformsLib } = await import('/vendor/addons/lights/RectAreaLightUniformsLib.js');
     RectAreaLightUniformsLib.init(); areaLightsReady = true;
   } catch (e) { console.warn('area lights unavailable', e); }
 }
@@ -96,7 +96,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   const high = quality === 'high';
   setTextureScale(high ? 1 : 0.5);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !high, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.5 : 2);
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.25 : 2); // AO/bloom cost scales with pixels
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.86;
@@ -162,12 +162,15 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   function dropComposer() { if (composer) { composer.dispose(); composer = null; bloom = null; pixelRatio = 1; renderer.setPixelRatio(1); resize(); } }
 
   let kitchen = null, palette = null, spec = null, current = null, dirty = true;
+  const retired = [];
   const invalidate = () => { dirty = true; };
   controls.addEventListener('change', invalidate);
 
   function build(design, reframe) {
     if (kitchen) scene.remove(kitchen);
-    palette?.dispose();
+    // Dispose the old materials only after the new scene has rendered: disposing first would release their
+    // shader programs, forcing a full recompile (a multi-second freeze on laptops) on every design change.
+    if (palette) retired.push(palette);
     palette = createPalette(design, { fake: !composer });
     spec = withViews(layoutSpec(design.layout));
     kitchen = new THREE.Group();
@@ -204,7 +207,15 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     scene.add(kitchen);
     applyMood();
     if (reframe) setView('overview', false);
+    // Compile shaders in the background (KHR_parallel_shader_compile) instead of freezing the page on first draw.
+    const token = ++buildToken; compiling = true;
+    const settle = new Promise((r) => setTimeout(r, 5000)); // never wait forever: after 5 s just draw
+    Promise.race([renderer.compileAsync(scene, camera), settle])
+      .catch((e) => console.warn('compileAsync', e))
+      .then(() => { if (token !== buildToken) return; compiling = false; invalidate(); markReady(); });
   }
+  let buildToken = 0, compiling = false, markReady;
+  const ready = new Promise((r) => (markReady = r));
 
   function applyMood() {
     const m = MOODS[mood];
@@ -240,21 +251,32 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     camera.updateProjectionMatrix(); invalidate();
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas);
-  let visible = true, running = true, frameReq = 0;
+  let visible = false, running = true, frameReq = 0; // nothing is drawn until the canvas is on screen
+  // GPU reset (driver crash, too many tabs): stop drawing, then rebuild what the GPU lost once it is back
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); running = false; }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+    running = true; renderer.shadowMap.needsUpdate = true; invalidate();
+  }, false);
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) invalidate(); }); io.observe(canvas);
 
-  function render() { if (composer) composer.render(); else renderer.render(scene, camera); }
+  function render() {
+    if (composer) composer.render(); else renderer.render(scene, camera);
+    while (retired.length) retired.pop().dispose();
+  }
 
   // adaptive quality: if continuous rendering is slow, drop ambient occlusion
-  let last = 0, slow = 0, samples = 0;
+  let last = 0, slow = 0, samples = 0, lastSway = 0;
   function loop(now) {
     frameReq = requestAnimationFrame(loop);
-    if (!visible || !running) { last = 0; return; }
+    if (!visible || !running || compiling) { last = 0; return; }
     if (tween) {
       const k = Math.min(1, (now - tween.start) / tween.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(tween.fromT, tween.toT, e); camera.position.lerpVectors(tween.fromC, tween.toC, e);
       camera.lookAt(controls.target); dirty = true; if (k === 1) { tween = null; controls.update(); }
     } else if (swaying && spec) {
+      if (now - lastSway < 32) return; // the slow hero sway looks the same at 30 fps, for half the GPU work
+      lastSway = now;
       const t = (now - t0) / 1000, v = spec.views.overview;
       const T = new THREE.Vector3(...v.t), off = new THREE.Vector3(...v.c).sub(T);
       const r = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z) + Math.sin(t * 0.22) * 0.28;
@@ -280,6 +302,8 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     get design() { return current; },
     get view() { return viewName; },
     get mood() { return mood; },
+    /** Resolves once the first design is compiled and can be drawn without stalling. */
+    ready,
     setMood(m) { if (MOODS[m] && m !== mood) { mood = m; applyMood(); } },
     setView,
     resetView() { setView('overview'); },
@@ -296,7 +320,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     get quality() { return composer ? 'high' : 'standard'; },
     dispose() {
       cancelAnimationFrame(frameReq); ro.disconnect(); io.disconnect(); controls.dispose();
-      palette?.dispose(); composer?.dispose(); envTex.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      palette?.dispose(); retired.forEach((p) => p.dispose()); composer?.dispose(); envTex.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
   resize();

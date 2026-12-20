@@ -1,6 +1,6 @@
 // Procedural textures drawn on canvases. Every function returns THREE textures that tile
 // seamlessly; floors also return a bump map (grout/joints) and their real-world period in meters.
-import * as THREE from 'three';
+import * as THREE from '/vendor/three.module.min.js';
 
 let SCALE = 1; // 1 = desktop, 0.5 = phones (smaller canvases)
 export const setTextureScale = (s) => { SCALE = s; };

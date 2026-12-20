@@ -1,6 +1,6 @@
 // Cabinet runs, worktops, appliances and hoods. Built in run-local space:
 // x along the run (0..L), cabinet back at z=0 (wall), fronts facing +z.
-import * as THREE from 'three';
+import * as THREE from '/vendor/three.module.min.js';
 import { box, rbox, mesh, cylGeo, sphGeo, torGeo, planeGeo, circleGeo, sized } from './kit.js';
 import { shelfDecor, counterDecor, stool } from './decor.js';
 

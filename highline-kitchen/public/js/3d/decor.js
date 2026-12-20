@@ -1,5 +1,5 @@
 // Furniture, lighting and styling props.
-import * as THREE from 'three';
+import * as THREE from '/vendor/three.module.min.js';
 import { box, rbox, mesh, cylGeo, sphGeo, torGeo, latheGeo, circleGeo, planeGeo } from './kit.js';
 import { rng } from './textures.js';
 

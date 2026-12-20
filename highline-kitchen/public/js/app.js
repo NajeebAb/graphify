@@ -23,17 +23,17 @@ $('#burger').addEventListener('click', () => $('#nav').classList.toggle('open'))
 $('#nav').addEventListener('click', (e) => { if (e.target.tagName === 'A') $('#nav').classList.remove('open'); });
 
 // ---------- design cards ----------
-const cards = {};
 for (const [id, s] of Object.entries(STYLES)) {
   const cab = CABINETS[s.defaults.cabinet];
-  const img = el('img', { alt: 'مطبخ ' + s.nameAr, loading: 'lazy' });
+  const img = el('img', { alt: 'مطبخ ' + s.nameAr, loading: 'lazy', decoding: 'async', src: `/img/designs/${id}.jpg`, width: 900, height: 600 });
+  img.onload = () => img.classList.add('loaded');
   const thumb = el('div', { className: 'design-thumb' }, img, el('span', { className: 'tag', textContent: LAYOUTS[s.defaults.layout].nameAr }));
   thumb.style.setProperty('--c1', '#f1ebe2'); thumb.style.setProperty('--c2', cab.color);
   const card = el('button', { className: 'design-card', type: 'button' }, thumb,
     el('div', { className: 'design-body' }, el('h3', { textContent: s.nameAr }), el('p', { textContent: s.descAr }),
       el('span', { className: 'go', textContent: 'جرّب هذا التصميم ←' })));
   card.addEventListener('click', () => { setDesign(resolveDesign({ style: id })); $('#studio').scrollIntoView({ behavior: 'smooth' }); });
-  $('#designsGrid').append(card); cards[id] = img;
+  $('#designsGrid').append(card);
 }
 
 // ---------- studio options ----------
@@ -112,38 +112,29 @@ if (!document.fullscreenEnabled) $('#fullBtn').hidden = true;
 $('#fullBtn').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen()).catch(() => {}));
 
 // ---------- 3D ----------
+// Design-card images are pre-rendered (/img/designs) so the page never runs a third 3D renderer.
+// The hero renders right away; the studio renderer is only created when the visitor nears it.
 async function init3D() {
   const { webglAvailable, createKitchenViewer, preloadLighting } = await import('./kitchen3d.js');
   if (!webglAvailable()) throw new Error('no webgl');
   await preloadLighting();
   hero = createKitchenViewer($('#heroCanvas'), { sway: true, mood: 'evening' });
   hero.setDesign({ style: 'modern', layout: 'island' });
-  studio = createKitchenViewer($('#studioCanvas'));
-  studio.setDesign(state.design);
+  hero.ready.then(() => $('#heroCanvas').classList.add('ready'));
   has3D = true;
-  requestAnimationFrame(() => requestAnimationFrame(() => $('#studioLoading').classList.add('done')));
-  // thumbnails, one at a time when the browser is idle
-  setTimeout(() => {
-    const thumbs = createKitchenViewer($('#thumbCanvas'), { interactive: false });
-    thumbs.pause();
-    const ids = Object.keys(STYLES);
-    const next = () => {
-      const id = ids.shift();
-      if (!id) { thumbs.dispose(); $('#thumbCanvas').remove(); return; }
-      thumbs.setDesign({ style: id });
-      const img = cards[id];
-      img.onload = () => img.classList.add('loaded');
-      img.src = thumbs.snapshot(600, 400);
-      setTimeout(next, 60);
-    };
-    next();
-  }, 900);
+  const startStudio = () => {
+    if (studio) return;
+    studio = createKitchenViewer($('#studioCanvas'));
+    studio.setDesign(state.design);
+    studio.ready.then(() => $('#studioLoading').classList.add('done'));
+  };
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); startStudio(); } }, { rootMargin: '600px 0px' });
+  io.observe($('#studio'));
 }
 init3D().catch((e) => {
   console.warn('3D disabled:', e.message);
   document.querySelectorAll('.fallback').forEach((f) => (f.hidden = false));
   document.querySelectorAll('#heroCanvas, #studioCanvas, .hint-3d, .tools-3d, #studioLoading').forEach((n) => (n.hidden = true));
-  $('#thumbCanvas')?.remove();
 });
 syncUI();
 

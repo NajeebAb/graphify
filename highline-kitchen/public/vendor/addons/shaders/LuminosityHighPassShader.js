@@ -1,6 +1,6 @@
 import {
 	Color
-} from 'three';
+} from '/vendor/three.module.min.js';
 
 /**
  * Luminosity

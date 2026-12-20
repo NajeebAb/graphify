@@ -1,5 +1,5 @@
 // Room shell: floor, back + left walls (window in the back wall), ceiling with downlights, skirting.
-import * as THREE from 'three';
+import * as THREE from '/vendor/three.module.min.js';
 import { box, rbox, mesh, planeGeo, circleGeo, torGeo, cachedTex } from './kit.js';
 import { artTexture } from './textures.js';
 import { H } from './builders.js';

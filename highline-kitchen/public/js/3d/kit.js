@@ -1,6 +1,6 @@
 // Shared geometry helpers + the material palette for one design.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import * as THREE from '/vendor/three.module.min.js';
+import { RoundedBoxGeometry } from '/vendor/addons/geometries/RoundedBoxGeometry.js';
 import { STYLES, CABINETS, COUNTERS, WALLS } from '../designs.js';
 import { marbleTexture, speckleTexture, concreteTexture, woodTexture, floorTextures, skyTexture, nightSkyTexture, fadeTexture, radialTexture, rattanTexture, scallopTexture } from './textures.js';
 
