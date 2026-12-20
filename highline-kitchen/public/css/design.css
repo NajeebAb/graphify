@@ -156,8 +156,11 @@
 .btn-link { background: none; color: var(--muted); padding: 8px; }
 
 /* kitchen / wardrobe switch */
-.type-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--sand); padding: 5px; border-radius: 14px; margin-bottom: 14px; }
+.type-seg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; background: var(--sand); padding: 5px; border-radius: 14px; margin-bottom: 14px; }
 .type-seg button { border: 0; background: transparent; border-radius: 10px; padding: 10px; font-weight: 700; font-size: .95rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); }
 .type-seg button .ic { width: 20px; height: 20px; }
 .type-seg button[aria-pressed='true'] { background: #fff; color: var(--red); box-shadow: var(--shadow-sm); }
-body:not(.type-wardrobe) [data-for='wardrobe'], body.type-wardrobe [data-for='kitchen'] { display: none; }
+/* options that belong to one type: data-for lists the types ("kitchen", "wardrobe tv" …) */
+body[data-type='kitchen'] .opt-group[data-for]:not([data-for~='kitchen']),
+body[data-type='wardrobe'] .opt-group[data-for]:not([data-for~='wardrobe']),
+body[data-type='tv'] .opt-group[data-for]:not([data-for~='tv']) { display: none; }

@@ -67,3 +67,47 @@ test('wardrobe layouts: wall gets a window when there is room, L uses two walls'
 test('wardrobe sizes are clamped', () => {
   assert.equal(clampW(9999, 'ww'), 520); assert.equal(clampW('x', 'wd'), 280);
 });
+
+// ---------------- TV units ----------------
+import { tvSpec, tvParts, clampT, tvWidth } from '../public/js/3d/layout.js';
+const kinds = (p) => p.map(([k]) => k);
+
+test('TV wall: default matches the showroom unit (TV, display tower, niche panel)', () => {
+  const s = tvSpec({ display: 'right', niche: 'yes', tw: 420, tvsize: '75' });
+  assert.deepEqual(kinds(s.runs[0].parts), ['tv', 'tower', 'niche']);
+  assert.ok(near(sumW(s.runs[0].parts), 4.2, 0.002));
+  assert.ok(near(s.tv.w, 75 * 0.0254 * 0.8716, 0.002));
+  assert.ok(s.sofa && s.views.overview);
+});
+
+test('TV wall: parts always fill the wall and leave at least 1.6 m for the TV', () => {
+  for (const display of ['right', 'left', 'both', 'none']) for (const niche of ['yes', 'no']) for (let tw = 240; tw <= 520; tw += 20) {
+    const parts = tvParts(tw / 100, display, niche);
+    assert.ok(near(sumW(parts), tw / 100, 0.002), `${display}/${niche}/${tw}: ${sumW(parts)}`);
+    const tv = parts.find(([k]) => k === 'tv');
+    assert.ok(tv && tv[1] >= 1.6 - 1e-9, `${display}/${niche}/${tw}: tv ${tv && tv[1]}`);
+  }
+});
+
+test('TV wall: order follows the chosen side, extras give way on short walls', () => {
+  assert.deepEqual(kinds(tvParts(4.2, 'left', 'yes')), ['niche', 'tower', 'tv']);
+  assert.deepEqual(kinds(tvParts(4.2, 'both', 'yes')), ['tower', 'tv', 'tower', 'niche']);
+  assert.deepEqual(kinds(tvParts(4.2, 'none', 'yes')), ['tv', 'niche']);
+  assert.deepEqual(kinds(tvParts(4.2, 'none', 'no')), ['tv']);
+  assert.deepEqual(kinds(tvParts(2.4, 'right', 'yes')), ['tv', 'tower']); // niche dropped first
+  assert.equal(kinds(tvParts(2.4, 'both', 'no')).filter((k) => k === 'tower').length, 1); // then a tower
+});
+
+test('TV screen fits its wall, sizes are clamped', () => {
+  assert.ok(tvSpec({ display: 'both', niche: 'no', tw: 240, tvsize: '85' }).tv.w <= 1.8 - 0.3 + 1e-9);
+  assert.ok(near(tvWidth('65'), 65 * 0.0254 * 0.8716, 0.001));
+  assert.ok(near(tvWidth('nope'), 75 * 0.0254 * 0.8716, 0.001));
+  assert.equal(clampT(9999), 520); assert.equal(clampT('x'), 420); assert.equal(clampT(100), 240);
+});
+
+test('TV room: window only when the wall leaves space, camera steps back for long walls', () => {
+  assert.ok(tvSpec({ tw: 240, display: 'none', niche: 'no' }).windowX > 3);
+  assert.equal(tvSpec({ tw: 520, display: 'right', niche: 'yes' }).windowX, null);
+  const near4 = tvSpec({ tw: 420 }).views.overview.c[2], far = tvSpec({ tw: 520 }).views.overview.c[2];
+  assert.ok(far > near4);
+});

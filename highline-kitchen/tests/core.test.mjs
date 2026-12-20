@@ -46,6 +46,13 @@ test('validateOrder keeps wardrobe designs', () => {
   assert.equal(d.type, 'wardrobe'); assert.equal(d.wfront, 'glass'); assert.equal(d.ww, 360);
   assert.equal(validateOrder({ ...good, design: { type: 'spaceship' } }).order.design.type, 'kitchen');
 });
+test('validateOrder keeps TV unit designs', () => {
+  const d = validateOrder({ ...good, design: { type: 'tv', style: 'minimal', tvstyle: 'walnut', tvwall: 'stone', display: 'right', niche: 'yes', tvsize: '75', tw: 420 } }).order.design;
+  assert.equal(d.type, 'tv'); assert.equal(d.tvstyle, 'walnut'); assert.equal(d.tvwall, 'stone'); assert.equal(d.display, 'right');
+  assert.equal(d.niche, 'yes'); assert.equal(d.tvsize, '75'); assert.equal(d.tw, 420);
+  assert.equal(validateOrder({ ...good, design: { type: 'tv', tw: 99999, tvsize: '<b>' } }).order.design.tw, 0);
+  assert.equal(validateOrder({ ...good, design: { type: 'tv', tvsize: '<b>' } }).order.design.tvsize, '');
+});
 test('validateOrder requires name, phone, city', () => {
   const r = validateOrder({});
   assert.equal(r.ok, false);

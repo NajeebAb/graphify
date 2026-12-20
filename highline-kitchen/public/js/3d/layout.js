@@ -130,3 +130,43 @@ export function wardrobeSpec(design) {
     views: { overview: { t: [1.9 + shift, 1.2, 1.5], c: [5.0 + shift, 1.75 + Math.max(0, b - 2.8) * 0.15, 5.1 + Math.max(0, b - 2.8) * 0.8] } },
   };
 }
+
+// ---------------- TV units ----------------
+export const TVSIZE = { tw: { min: 240, max: 520, def: 420 } };
+export const clampT = (v) => { const s = TVSIZE.tw, n = Math.round(Number(v)); return !Number.isFinite(n) || n <= 0 ? s.def : Math.min(s.max, Math.max(s.min, n)); };
+const TV_INCH = { 55: 55, 65: 65, 75: 75, 85: 85 };
+/** Screen width in metres for a size id ('55' … '85'); 16:9 panels are 0.8716 × the diagonal. */
+export const tvWidth = (size) => (TV_INCH[size] || 75) * 0.0254 * 0.8716;
+const TOWER = 0.8, TOWER_MIN = 0.6, NICHE = 0.7, MIN_TV = 1.6;
+
+/** Split a TV wall into parts left → right: 'tv' (console + screen), 'tower' (lit display shelves), 'niche' (panel with a lit niche). */
+export function tvParts(L, display = 'right', niche = 'yes') {
+  let towers = display === 'both' ? 2 : display === 'none' ? 0 : 1, tw = TOWER, withNiche = niche === 'yes';
+  const tvLeft = () => L - towers * tw - (withNiche ? NICHE : 0);
+  if (tvLeft() < MIN_TV) withNiche = false; // extras give way on short walls: niche first,
+  if (tvLeft() < MIN_TV) tw = TOWER_MIN; // then slimmer towers,
+  while (towers > 0 && tvLeft() < MIN_TV) towers--; // then fewer towers
+  const tv = ['tv', +tvLeft().toFixed(4)], T = () => ['tower', tw], N = withNiche ? [['niche', NICHE]] : [];
+  if (display === 'left') return [...N, ...(towers ? [T()] : []), tv];
+  if (display === 'both' && towers === 2) return [T(), tv, T(), ...N];
+  return [tv, ...(towers ? [T()] : []), ...N]; // right, none, or 'both' cut to one tower
+}
+
+/** Wall unit, screen, sofa, window and camera for a TV design ({ display, niche, tvsize, tw } with tw in cm). */
+export function tvSpec(design) {
+  const a = clampT(design.tw) / 100, parts = tvParts(a, design.display, design.niche), x0 = 0.3;
+  let start = 0;
+  for (const [k, w] of parts) { if (k === 'tv') break; start += w; }
+  const zone = parts.find(([k]) => k === 'tv')[1], tx = start + zone / 2;
+  const w = Math.min(tvWidth(design.tvsize), zone - 0.3), h = (w * 9) / 16;
+  const end = x0 + a, free = 5.6 - end, windowX = free >= 1.3 ? Math.min(5.0, end + free / 2) : null;
+  const cx = x0 + tx, mid = x0 + a / 2, back = Math.max(0, a - 4.2);
+  return {
+    runs: [{ parts, pos: [x0, 0, 0], rotY: 0, role: 'tv' }],
+    tv: { x: tx, w, h, y: 0.86 + h / 2, zone: [start, start + zone] }, // run-local
+    sofa: { x: cx, z: 4.6, len: Math.min(2.4, Math.max(1.8, zone)) },
+    windowX, pendants: null, mirror: null,
+    plant: windowX === null && end + 0.7 < 5.6 ? [end + 0.45, 0.45] : null,
+    views: { overview: { t: [mid, 1.08, 0.5], c: [mid + 0.9, 1.95 + back * 0.1, 6.4 + back * 0.9] } }, // whole wall in frame, over the sofa
+  };
+}

@@ -59,9 +59,11 @@ export function validateOrder(body) {
     glass: slug(d.glass),
     wa: cm(d.wa, 240, 540),
     wb: cm(d.wb, 190, 480),
-    type: d.type === 'wardrobe' ? 'wardrobe' : 'kitchen',
+    type: d.type === 'wardrobe' || d.type === 'tv' ? d.type : 'kitchen',
     wstyle: slug(d.wstyle), wlayout: slug(d.wlayout), wfront: slug(d.wfront), wframe: slug(d.wframe), island: slug(d.island),
     ww: cm(d.ww, 180, 520), wd: cm(d.wd, 180, 460),
+    tvstyle: slug(d.tvstyle), tvwall: slug(d.tvwall), display: slug(d.display), niche: slug(d.niche), tvsize: slug(String(d.tvsize ?? '')),
+    tw: cm(d.tw, 240, 520),
   };
 
   let snapshot = '';

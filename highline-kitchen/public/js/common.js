@@ -19,6 +19,16 @@ $$('[data-mail]').forEach((a) => (a.href = 'mailto:' + CONFIG.email));
 $$('[data-email]').forEach((n) => (n.textContent = CONFIG.email));
 $$('[data-address]').forEach((n) => (n.textContent = CONFIG.address));
 $$('[data-map]').forEach((a) => ext(a, CONFIG.mapUrl));
+// showroom hours, and whether it is open right now (Saudi time)
+const HRS = CONFIG.hours;
+$$('[data-hours]').forEach((n) => n.replaceChildren(...[HRS.daysAr, ...HRS.periodsAr, HRS.closedAr].flatMap((t, i) => (i ? [document.createElement('br'), t] : [t]))));
+export function openNow(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(now).map((x) => [x.type, x.value]));
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), t = `${p.hour}:${p.minute}`;
+  return HRS.days.includes(day) && HRS.periods.some(([a, b]) => t >= a && t < b);
+}
+$$('[data-open-now]').forEach((n) => { const o = openNow(); n.textContent = o ? 'مفتوح الآن' : 'مغلق الآن'; n.classList.toggle('open', o); });
 $$('[data-social]').forEach((a) => { const u = CONFIG.socials[a.dataset.social]; if (u) ext(a, u); else a.remove(); });
 $$('[data-link]').forEach((a) => { const u = CONFIG.links[a.dataset.link]; if (!u) a.closest('li')?.remove(); else if (u.startsWith('/')) a.href = u; else ext(a, u); });
 $$('[data-year]').forEach((n) => (n.textContent = new Date().getFullYear()));

@@ -11,8 +11,9 @@ import { resolveDesign } from './designs.js';
 import { setTextureScale } from './3d/textures.js';
 import { createPalette } from './3d/kit.js';
 import { buildRun, H } from './3d/builders.js';
-import { layoutSpec, wardrobeSpec } from './3d/layout.js';
+import { layoutSpec, wardrobeSpec, tvSpec } from './3d/layout.js';
 import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './3d/wardrobe.js';
+import { buildTvRun, buildLivingRoom } from './3d/tvunit.js';
 import { buildRoom } from './3d/room.js';
 import { pendant, linearPendant, floorPlant } from './3d/decor.js';
 
@@ -80,7 +81,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex; scene.environmentIntensity = 0.5;
 
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 60);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.12, 60); // near 0.12: enough depth precision for 16-bit depth buffers at the far views
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08;
   controls.minDistance = 1.2; controls.maxDistance = 8.5;
@@ -140,19 +141,20 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     // shader programs, forcing a full recompile (a multi-second freeze on laptops) on every design change.
     if (palette) retired.push(palette);
     palette = createPalette(design, { fake: true });
-    const isWardrobe = design.type === 'wardrobe';
-    spec = withViews(isWardrobe ? wardrobeSpec(design) : layoutSpec(design));
+    const isWardrobe = design.type === 'wardrobe', isTv = design.type === 'tv';
+    spec = withViews(isWardrobe ? wardrobeSpec(design) : isTv ? tvSpec(design) : layoutSpec(design));
     kitchen = new THREE.Group();
     kitchen.add(buildRoom(palette, { windowX: spec.windowX, artZ: 'artZ' in spec ? spec.artZ : 4.1 }));
     const stripSlots = [];
     for (const run of spec.runs) {
-      const res = isWardrobe ? buildWardrobeRun(run, palette, design) : buildRun(run, palette), group = res.group;
+      const res = isWardrobe ? buildWardrobeRun(run, palette, design) : isTv ? buildTvRun(run, palette, design, spec.tv) : buildRun(run, palette), group = res.group;
       group.position.set(...run.pos); group.rotation.y = run.rotY; group.userData.run = true; group.updateMatrixWorld(true);
       kitchen.add(group);
       const sy = res.stripY ?? H.wallBottom - 0.014, sz = res.stripZ ?? 0.3;
       for (const [a, b] of res.strips) stripSlots.push({ len: b - a, pos: group.localToWorld(new THREE.Vector3((a + b) / 2, sy, sz)), q: group.quaternion.clone().multiply(down) });
     }
     if (isWardrobe && spec.island) { const isl = buildWardrobeIsland(palette, spec.island); isl.userData.run = true; kitchen.add(isl); }
+    if (isTv && spec.sofa) kitchen.add(buildLivingRoom(palette, spec.sofa));
     if (isWardrobe && spec.mirror) { const mir = buildMirror(palette, spec.mirror.z); mir.userData.run = true; kitchen.add(mir); }
     // under-cabinet area lights on the longest strips
     stripSlots.sort((p, q) => q.len - p.len);
@@ -179,7 +181,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     scene.add(kitchen);
     applyMood(); renderer.shadowMap.needsUpdate = true;
     if (reframe) setView('overview', false);
-    const plan = isWardrobe ? 'w-' + design.wlayout : design.layout;
+    const plan = isWardrobe ? 'w-' + design.wlayout : isTv ? 'tv-' + design.display + '-' + design.niche : design.layout;
     const relayout = reframe && current && !introPending && previousLayout && previousLayout !== plan;
     previousLayout = plan;
     // Compile shaders in the background (KHR_parallel_shader_compile) instead of freezing the page on first draw.
@@ -353,7 +355,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     setDesign(d) {
       endIntro(); finishAssembly();
       const next = resolveDesign(d);
-      const reframe = !current || ['type', 'layout', 'wa', 'wb', 'wlayout', 'ww', 'wd'].some((k) => current[k] !== next[k]);
+      const reframe = !current || ['type', 'layout', 'wa', 'wb', 'wlayout', 'ww', 'wd', 'tw', 'display', 'niche'].some((k) => current[k] !== next[k]);
       current = next; build(current, reframe);
       return current;
     },

@@ -1,13 +1,21 @@
 // 3D design page: studio (options, lighting, camera), intro animation, order form.
 import { $, $$, waLink } from './common.js';
 import { CONFIG } from './config.js';
-import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, resolveDesign, describeDesign } from './designs.js';
+import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, resolveDesign, describeDesign } from './designs.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
 const KEYS = { kitchen: ['style', 'layout', 'cabinet', 'counter', 'floor', 'wall', 'glass', 'wa', 'wb'],
-  wardrobe: ['type', 'wstyle', 'wlayout', 'wfront', 'wframe', 'island', 'cabinet', 'floor', 'wall', 'ww', 'wd'] };
-const ALL_KEYS = [...new Set([...KEYS.kitchen, ...KEYS.wardrobe])];
+  wardrobe: ['type', 'wstyle', 'wlayout', 'wfront', 'wframe', 'island', 'cabinet', 'floor', 'wall', 'ww', 'wd'],
+  tv: ['type', 'tvstyle', 'tvwall', 'display', 'niche', 'tvsize', 'cabinet', 'floor', 'wall', 'tw'] };
+const ALL_KEYS = [...new Set(Object.values(KEYS).flat())];
+// wording that changes with what is being designed
+const TEXT = {
+  kitchen: { title: 'خصّص مطبخك', sub: 'كل تغيير يظهر مباشرة في المطبخ', tab2: 'الخزائن والسطح', cab: 'لون الخزائن', what: 'مطبخك', mine: 'مطبخي', order: 'مطبخ', watch: 'شاهد مطبخك يتشكّل أمامك...' },
+  wardrobe: { title: 'خصّص دولابك', sub: 'كل تغيير يظهر مباشرة في الدولاب', tab2: 'الواجهات واللون', cab: 'لون الدولاب', what: 'دولابك', mine: 'دولابي', order: 'دولاب', watch: 'شاهد دولابك يتشكّل أمامك...' },
+  tv: { title: 'خصّص وحدة التلفزيون', sub: 'كل تغيير يظهر مباشرة في الصالة', tab2: 'الجدار واللون', cab: 'لون الوحدة والرفوف', what: 'وحدة التلفزيون', mine: 'وحدة التلفزيون', order: 'وحدة تلفزيون', watch: 'شاهد وحدة التلفزيون تتشكّل أمامك...' },
+};
+const txt = () => TEXT[state.design.type] || TEXT.kitchen;
 const state = { design: resolveDesign(Object.fromEntries(ALL_KEYS.filter((k) => params.has(k)).map((k) => [k, params.get(k)]))), snapshot: '', sending: false };
 const last = {}; // last design of each type, restored when switching back
 const designUrl = (d) => `${location.origin}/design?${new URLSearchParams(KEYS[d.type].map((k) => [k, d[k]]))}`;
@@ -29,7 +37,8 @@ function chipGroup(container, items, key, render) {
     const b = render(id, item);
     b.dataset.id = id; b.type = 'button';
     b.addEventListener('click', () => setDesign(key === 'style' ? resolveDesign({ style: id, wa: state.design.wa, wb: state.design.wb })
-      : key === 'wstyle' ? resolveDesign({ type: 'wardrobe', wstyle: id, ww: state.design.ww, wd: state.design.wd }) : { ...state.design, [key]: id }));
+      : key === 'wstyle' ? resolveDesign({ type: 'wardrobe', wstyle: id, ww: state.design.ww, wd: state.design.wd })
+      : key === 'tvstyle' ? resolveDesign({ type: 'tv', tvstyle: id, tw: state.design.tw }) : { ...state.design, [key]: id }));
     container.append(b);
   }
 }
@@ -53,27 +62,38 @@ chipGroup($('#optWLayout'), WLAYOUTS, 'wlayout', chip);
 chipGroup($('#optIsland'), ISLANDS, 'island', chip);
 chipGroup($('#optWFront'), WFRONTS, 'wfront', chip);
 chipGroup($('#optWFrame'), WFRAMES, 'wframe', (id, f) => swatch(f.nameAr, f.color));
+// TV units (preset cards are renders of each preset)
+chipGroup($('#optTvStyle'), TVSTYLES, 'tvstyle', (id, s) => el('button', { className: 'style-card' }, el('img', { src: `/img/designs/tv-${id}.jpg`, alt: '', loading: 'lazy', width: 300, height: 200 }), el('span', { textContent: s.nameAr })));
+chipGroup($('#optDisplay'), DISPLAYS, 'display', chip);
+chipGroup($('#optNiche'), NICHES, 'niche', chip);
+chipGroup($('#optTvWall'), TVWALLS, 'tvwall', chip);
+chipGroup($('#optTvSize'), TVSIZES, 'tvsize', chip);
 
 const GROUPS = [['#optStyle', 'style', STYLES, '#valStyle'], ['#optLayout', 'layout', LAYOUTS, '#valLayout'], ['#optCabinet', 'cabinet', CABINETS, '#valCabinet'],
   ['#optCounter', 'counter', COUNTERS, '#valCounter'], ['#optFloor', 'floor', FLOORS, '#valFloor'], ['#optWall', 'wall', WALLS, '#valWall'], ['#optGlass', 'glass', GLASS, '#valGlass'],
   ['#optWStyle', 'wstyle', WSTYLES, '#valWStyle'], ['#optWLayout', 'wlayout', WLAYOUTS, '#valWLayout'], ['#optIsland', 'island', ISLANDS, '#valIsland'],
-  ['#optWFront', 'wfront', WFRONTS, '#valWFront'], ['#optWFrame', 'wframe', WFRAMES, '#valWFrame']];
+  ['#optWFront', 'wfront', WFRONTS, '#valWFront'], ['#optWFrame', 'wframe', WFRAMES, '#valWFrame'],
+  ['#optTvStyle', 'tvstyle', TVSTYLES, '#valTvStyle'], ['#optDisplay', 'display', DISPLAYS, '#valDisplay'], ['#optNiche', 'niche', NICHES, '#valNiche'],
+  ['#optTvWall', 'tvwall', TVWALLS, '#valTvWall'], ['#optTvSize', 'tvsize', TVSIZES, '#valTvSize']];
 function syncUI() {
   const d = state.design;
   for (const [sel, key, items, val] of GROUPS) {
     for (const b of $(sel).children) b.setAttribute('aria-pressed', String(b.dataset.id === d[key]));
     $(val).textContent = items[d[key]]?.nameAr || ''; // kitchen designs have no wardrobe fields and vice versa
   }
-  const w = d.type === 'wardrobe';
+  const w = d.type === 'wardrobe', tv = d.type === 'tv', T = txt();
+  document.body.dataset.type = d.type;
   document.body.classList.toggle('type-wardrobe', w);
   for (const b of $('#typeSeg').children) b.setAttribute('aria-pressed', String(b.dataset.type === d.type));
-  $('#panelTitle').textContent = w ? 'خصّص دولابك' : 'خصّص مطبخك';
-  $('#panelSub').textContent = w ? 'كل تغيير يظهر مباشرة في الدولاب' : 'كل تغيير يظهر مباشرة في المطبخ';
-  $('#tab2Label').textContent = w ? 'الواجهات واللون' : 'الخزائن والسطح';
-  $('#cabLabel').textContent = w ? 'لون الدولاب' : 'لون الخزائن';
-  $('#introWhat').textContent = w ? 'دولابك' : 'مطبخك';
-  $('#studioLabel').textContent = w ? `${WSTYLES[d.wstyle].nameAr} • ${WLAYOUTS[d.wlayout].nameAr}` : `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
+  $('#panelTitle').textContent = T.title;
+  $('#panelSub').textContent = T.sub;
+  $('#tab2Label').textContent = T.tab2;
+  $('#cabLabel').textContent = T.cab;
+  $('#introWhat').textContent = T.what;
+  $('#studioLabel').textContent = w ? `${WSTYLES[d.wstyle].nameAr} • ${WLAYOUTS[d.wlayout].nameAr}`
+    : tv ? `وحدة تلفزيون • ${TVSTYLES[d.tvstyle].nameAr}` : `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
   if (w) { $('#sizeW1').value = d.ww; $('#sizeW2').value = d.wd; showWSizes(d.ww, d.wd); $('#rowW2').hidden = d.wlayout === 'wall'; }
+  else if (tv) { $('#sizeT').value = d.tw; $('#valT').textContent = fmt(d.tw); }
   else { $('#sizeA').value = d.wa; $('#sizeB').value = d.wb; showSizes(d.wa, d.wb); $('#rowB').hidden = d.layout === 'straight'; }
   const tab = $('#tab-2').getAttribute('aria-selected') === 'true' ? 1 : $('#tab-1').getAttribute('aria-selected') === 'true' ? 0 : 2;
   if (NEXT_TEXT[tab]) $('#nextTab').firstChild.textContent = NEXT_TEXT[tab]() + ' ';
@@ -92,11 +112,17 @@ for (const id of ['sizeW1', 'sizeW2']) {
     sizeTimer = setTimeout(() => setDesign({ ...state.design, ww: a, wd: b }), 220);
   });
 }
-// kitchen <-> wardrobe: each keeps its own last design
+$('#sizeT').addEventListener('input', () => {
+  const t = +$('#sizeT').value;
+  $('#valT').textContent = fmt(t);
+  clearTimeout(sizeTimer);
+  sizeTimer = setTimeout(() => setDesign({ ...state.design, tw: t }), 220);
+});
+// kitchen / wardrobe / TV: each keeps its own last design
 $('#typeSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.type === state.design.type) return;
   last[state.design.type] = state.design;
-  setDesign(last[b.dataset.type] || resolveDesign(b.dataset.type === 'wardrobe' ? { type: 'wardrobe' } : { style: 'modern' }));
+  setDesign(last[b.dataset.type] || resolveDesign(b.dataset.type === 'kitchen' ? { style: 'modern' } : { type: b.dataset.type }));
   openTab(0);
 });
 let sizeTimer = 0;
@@ -125,7 +151,7 @@ function captureSnapshot() {
 
 // ---------- tabs ----------
 const tabs = $$('.tabs [role="tab"]'), panes = $$('.pane');
-const NEXT_TEXT = [() => (state.design.type === 'wardrobe' ? 'التالي: الواجهات واللون' : 'التالي: الخزائن والسطح'), () => 'التالي: الأرضية والجدران', null];
+const NEXT_TEXT = [() => 'التالي: ' + txt().tab2, () => 'التالي: الأرضية والجدران', null];
 function openTab(i) {
   tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
   panes.forEach((p, k) => { p.hidden = k !== i; p.classList.toggle('active', k === i); });
@@ -145,7 +171,7 @@ $('#useDesign').addEventListener('click', () => { captureSnapshot(); $('#order')
 const shareDlg = $('#shareDlg');
 $('#shareBtn').addEventListener('click', () => {
   const url = designUrl(state.design);
-  const mine = state.design.type === 'wardrobe' ? 'دولابي' : 'مطبخي';
+  const mine = txt().mine;
   const text = `شوف تصميم ${mine} من هاي لاين للمطابخ 👇\n${describeDesign(state.design)}\n${url}`;
   let img = '';
   try { img = studio ? studio.snapshot(1200, 750) : ''; } catch { img = ''; }
@@ -194,7 +220,7 @@ async function init3D() {
   studio.setDesign(state.design);
   await studio.ready;
   if (!studio.introRunning) return endIntroUI(); // reduced motion: no intro
-  $('#introLine').textContent = state.design.type === 'wardrobe' ? 'شاهد دولابك يتشكّل أمامك...' : 'شاهد مطبخك يتشكّل أمامك...';
+  $('#introLine').textContent = txt().watch;
   $('#skipIntro').hidden = false;
 }
 $('#skipIntro').addEventListener('click', () => studio?.skipIntro());
@@ -231,7 +257,7 @@ function showErrors(bad) {
 form.addEventListener('input', (e) => e.target.closest('.field')?.classList.remove('invalid'));
 
 function summary(id, data) {
-  const what = state.design.type === 'wardrobe' ? 'دولاب' : 'مطبخ';
+  const what = txt().order;
   return [`السلام عليكم، أرسلت طلب ${what} من الموقع.`, `رقم الطلب: ${id}`, `الاسم: ${data.name}`, `المدينة: ${data.city}${data.district ? ' - ' + data.district : ''}`,
     `التصميم: ${describeDesign(state.design)}`, data.area ? `المساحة التقريبية: ${data.area} م²` : ''].filter(Boolean).join('\n');
 }
@@ -260,7 +286,7 @@ form.addEventListener('submit', async (e) => {
     // email notification copy via Netlify Forms (best effort, the order is already saved)
     const nf = new URLSearchParams({ 'form-name': 'order-notification', orderId: out.id, name: data.name, phone: data.phone, city: data.city,
       district: data.district || '', area: data.area || '', contactTime: data.contactTime || '', design: describeDesign(state.design),
-      notes: data.notes || '', dashboard: location.origin + '/admin#' + out.id, subject: `طلب ${state.design.type === 'wardrobe' ? 'دولاب' : 'مطبخ'} جديد ${out.id} - ${data.name}`, website: '' });
+      notes: data.notes || '', dashboard: location.origin + '/admin#' + out.id, subject: `طلب ${txt().order} جديد ${out.id} - ${data.name}`, website: '' });
     fetch(CONFIG.api + '/', { method: 'POST', mode: CONFIG.api ? 'no-cors' : 'same-origin', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: nf.toString() }).catch(() => {});
 
     $('#orderIdOut').textContent = out.id;

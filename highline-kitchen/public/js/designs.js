@@ -51,7 +51,7 @@ export const WALLS = {
 // hood: chimney | canopy | integrated ; pendant: dome | globe | lantern | linear | rattan
 // stool: modern | classic | gold | wood ; shelves: open shelves instead of one wall cabinet
 // Wall units: solid fronts, glass on the end units, or glass everywhere (lit inside, dishes on shelves)
-import { clampSize, clampW } from './3d/layout.js';
+import { clampSize, clampW, clampT } from './3d/layout.js';
 
 export const GLASS = {
   none: { nameAr: 'بدون زجاج' },
@@ -99,7 +99,7 @@ export const STYLES = {
 };
 
 // ---------------- wardrobes ----------------
-export const TYPES = { kitchen: { nameAr: 'مطبخ' }, wardrobe: { nameAr: 'دولاب' } };
+export const TYPES = { kitchen: { nameAr: 'مطبخ' }, wardrobe: { nameAr: 'دولاب' }, tv: { nameAr: 'وحدة تلفزيون' } };
 // Presets match HighLine's own wardrobe lines; `kstyle` picks finish, handles and lamps.
 export const WSTYLES = {
   glass: { nameAr: 'دولاب زجاج', img: '/img/site/projects/wardrobe-glass.webp', kstyle: 'neoclassic', defaults: { wfront: 'glass', wframe: 'gold', cabinet: 'greige', wlayout: 'l', floor: 'marble', wall: 'warm-white' } },
@@ -112,9 +112,24 @@ export const WFRONTS = { glass: { nameAr: 'زجاج بإضاءة' }, open: { nam
 export const WFRAMES = { gold: { nameAr: 'ذهبي', color: '#c9a55c' }, black: { nameAr: 'أسود', color: '#1d1d1d' } };
 export const ISLANDS = { yes: { nameAr: 'مع جزيرة' }, no: { nameAr: 'بدون جزيرة' } };
 
+// ---------------- TV units ----------------
+// Presets follow HighLine's living-room work: walnut + grey stone (the showroom unit), marble, wood slats, plain white.
+// `accent` colours the niche panel; `kstyle` picks finish and handles.
+export const TVSTYLES = {
+  walnut: { nameAr: 'جوز ورمادي', kstyle: 'minimal', accent: '#3b3c3e', defaults: { tvwall: 'stone', display: 'right', niche: 'yes', cabinet: 'walnut', floor: 'porcelain', wall: 'warm-white', tvsize: '75' } },
+  marble: { nameAr: 'رخام فاخر', kstyle: 'luxury', accent: '#232325', defaults: { tvwall: 'marble', display: 'both', niche: 'no', cabinet: 'black', floor: 'marble', wall: 'greige', tvsize: '85' } },
+  slats: { nameAr: 'شرائح خشب', kstyle: 'wood', accent: '#3b3c3e', defaults: { tvwall: 'slats', display: 'left', niche: 'no', cabinet: 'oak', floor: 'planks', wall: 'linen', tvsize: '65' } },
+  white: { nameAr: 'أبيض بسيط', kstyle: 'modern', accent: '#d9d3c9', defaults: { tvwall: 'paint', display: 'both', niche: 'no', cabinet: 'white', floor: 'travertine', wall: 'greige', tvsize: '65' } },
+};
+export const TVWALLS = { stone: { nameAr: 'حجر رمادي' }, marble: { nameAr: 'رخام' }, slats: { nameAr: 'شرائح خشب' }, paint: { nameAr: 'دهان' } };
+export const DISPLAYS = { right: { nameAr: 'يمين' }, left: { nameAr: 'يسار' }, both: { nameAr: 'الجهتين' }, none: { nameAr: 'بدون' } };
+export const NICHES = { yes: { nameAr: 'مع لوح وفتحة مضيئة' }, no: { nameAr: 'بدون' } };
+export const TVSIZES = { 55: { nameAr: '55 بوصة' }, 65: { nameAr: '65 بوصة' }, 75: { nameAr: '75 بوصة' }, 85: { nameAr: '85 بوصة' } };
+
 /** Fill missing/unknown fields of a design from its style defaults. */
 export function resolveDesign(d = {}) {
   if (d.type === 'wardrobe') return resolveWardrobe(d);
+  if (d.type === 'tv') return resolveTv(d);
   const style = STYLES[d.style] ? d.style : 'modern';
   const def = STYLES[style].defaults;
   const out = {
@@ -149,12 +164,32 @@ function resolveWardrobe(d) {
   };
 }
 
+function resolveTv(d) {
+  const tvstyle = TVSTYLES[d.tvstyle] ? d.tvstyle : 'walnut', def = TVSTYLES[tvstyle].defaults;
+  return {
+    type: 'tv', tvstyle, style: TVSTYLES[tvstyle].kstyle,
+    tvwall: TVWALLS[d.tvwall] ? d.tvwall : def.tvwall,
+    display: DISPLAYS[d.display] ? d.display : def.display,
+    niche: NICHES[d.niche] ? d.niche : def.niche,
+    tvsize: TVSIZES[d.tvsize] ? String(d.tvsize) : def.tvsize,
+    cabinet: CABINETS[d.cabinet] ? d.cabinet : def.cabinet,
+    floor: FLOORS[d.floor] ? d.floor : def.floor,
+    wall: WALLS[d.wall] ? d.wall : def.wall,
+    tw: clampT(d.tw),
+    // fields of the other types keep neutral values so shared code never sees undefined
+    layout: 'l', counter: 'quartz', glass: 'none', wa: 0, wb: 0,
+  };
+}
+
 const m = (cm) => (cm / 100).toFixed(1);
 export function describeDesign(d) {
   const r = resolveDesign(d);
   if (r.type === 'wardrobe') {
     const size = r.wlayout === 'wall' ? `الجدار ${m(r.ww)}م` : `الجداران ${m(r.ww)}م × ${m(r.wd)}م`;
     return `${WSTYLES[r.wstyle].nameAr} • ${WLAYOUTS[r.wlayout].nameAr} • واجهات ${WFRONTS[r.wfront].nameAr}${r.wfront === 'glass' ? ' بإطار ' + WFRAMES[r.wframe].nameAr : ''} • لون ${CABINETS[r.cabinet].nameAr} • ${ISLANDS[r.island].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr} • ${size} (تقريبي)`;
+  }
+  if (r.type === 'tv') {
+    return `وحدة تلفزيون ${TVSTYLES[r.tvstyle].nameAr} • جدار ${TVWALLS[r.tvwall].nameAr} • رفوف عرض ${DISPLAYS[r.display].nameAr} • ${r.niche === 'yes' ? NICHES.yes.nameAr : 'بدون لوح جانبي'} • شاشة ${TVSIZES[r.tvsize].nameAr} • لون ${CABINETS[r.cabinet].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr} • طول الجدار ${m(r.tw)}م (تقريبي)`;
   }
   const size = r.layout === 'straight' ? `الجدار ${m(r.wa)}م` : `الجداران ${m(r.wa)}م × ${m(r.wb)}م`;
   return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${CABINETS[r.cabinet].nameAr} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}${r.glass === 'none' ? '' : ' • خزائن علوية ' + GLASS[r.glass].nameAr} • ${size} (تقريبي)`;

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>صمّم مطبخك أو دولابك بالـ 3D | هاي لاين للمطابخ</title>
+  <title>صمّم مطبخك أو دولابك أو وحدة التلفزيون بالـ 3D | هاي لاين للمطابخ</title>
   <link rel="canonical" href="https://highline-kitchen.com/design">
   <meta property="og:url" content="https://highline-kitchen.com/design">
   <meta property="og:type" content="website">
-  <meta name="description" content="صمّم مطبخك أو دولابك بنفسك بالـ 3D مع هاي لاين للمطابخ: اختر النمط والشكل والألوان والخامات والمقاسات، وشاهده بإضاءة النهار والمساء، ثم أرسل طلبك لزيارة قياس مجانية.">
+  <meta name="description" content="صمّم مطبخك أو دولابك أو وحدة التلفزيون بنفسك بالـ 3D مع هاي لاين للمطابخ: اختر النمط والشكل والألوان والخامات والمقاسات، وشاهده بإضاءة النهار والمساء، ثم أرسل طلبك لزيارة قياس مجانية.">
   <meta name="theme-color" content="#0f1011">
   <meta property="og:title" content="هاي لاين للمطابخ | صمّم مطبخك أو دولابك بالـ 3D">
   <meta property="og:description" content="تصميم وتصنيع وتركيب المطابخ والدواليب في جدة — خبرة +25 عاماً.">
@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/design.css">
 </head>
-<body class="design-page">
+<body class="design-page" data-type="kitchen">
   <header class="site-header solid" id="header">
     <div class="wrap header-in">
       <a href="/" class="brand" aria-label="هاي لاين للمطابخ">
@@ -80,6 +80,7 @@
           <div class="type-seg" id="typeSeg" role="group" aria-label="ماذا تصمم؟">
             <button type="button" data-type="kitchen" aria-pressed="true"><svg class="ic"><use href="/img/icons.svg#i-kitchen"/></svg>مطبخ</button>
             <button type="button" data-type="wardrobe" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-wardrobe"/></svg>دولاب</button>
+            <button type="button" data-type="tv" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-tv"/></svg>تلفزيون</button>
           </div>
           <h2 id="panelTitle">خصّص مطبخك</h2>
           <p class="muted" id="panelSub">كل تغيير يظهر مباشرة في المطبخ</p>
@@ -116,8 +117,19 @@
               </div>
               <p class="hint-note">حرّك المؤشر ويتعدّل الدولاب على مقاسك. فريقنا يقيس بدقة في زيارة القياس.</p>
             </div>
+            <div class="opt-group" data-for="tv"><h3>نوع الوحدة <span class="opt-val" id="valTvStyle"></span></h3><div class="style-cards" id="optTvStyle"></div></div>
+            <div class="opt-group" data-for="tv"><h3>رفوف العرض المضيئة <span class="opt-val" id="valDisplay"></span></h3><div class="chips" id="optDisplay"></div></div>
+            <div class="opt-group" data-for="tv"><h3>لوح جانبي بفتحة مضيئة <span class="opt-val" id="valNiche"></span></h3><div class="chips" id="optNiche"></div></div>
+            <div class="opt-group sizes" data-for="tv">
+              <h3>مقاس الجدار <span class="opt-val">تقريبي</span></h3>
+              <label class="size" for="sizeT"><span>طول جدار التلفزيون</span><b id="valT"></b></label>
+              <input type="range" id="sizeT" min="240" max="520" step="10">
+              <p class="hint-note">حرّك المؤشر وتتعدّل الوحدة على مقاس جدارك. فريقنا يقيس بدقة في زيارة القياس.</p>
+            </div>
           </div>
           <div class="pane" id="pane-2" role="tabpanel" aria-labelledby="tab-2" hidden>
+            <div class="opt-group" data-for="tv"><h3>جدار التلفزيون <span class="opt-val" id="valTvWall"></span></h3><div class="chips" id="optTvWall"></div></div>
+            <div class="opt-group" data-for="tv"><h3>حجم الشاشة <span class="opt-val" id="valTvSize"></span></h3><div class="chips" id="optTvSize"></div></div>
             <div class="opt-group" data-for="wardrobe"><h3>الواجهات <span class="opt-val" id="valWFront"></span></h3><div class="chips" id="optWFront"></div></div>
             <div class="opt-group" data-for="wardrobe"><h3>لون الإطار والمقابض <span class="opt-val" id="valWFrame"></span></h3><div class="swatches" id="optWFrame"></div></div>
             <div class="opt-group"><h3><span id="cabLabel">لون الخزائن</span> <span class="opt-val" id="valCabinet"></span></h3><div class="swatches" id="optCabinet"></div></div>
@@ -245,16 +257,17 @@
           <li><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg><span class="phones" dir="ltr" data-phones></span></li>
           <li><svg class="ic"><use href="/img/icons.svg#i-mail"/></svg><a data-mail><span data-email></span></a></li>
           <li><svg class="ic"><use href="/img/icons.svg#i-pin"/></svg><a data-map><span data-address></span></a></li>
+          <li><svg class="ic"><use href="/img/icons.svg#i-clock"/></svg><span data-hours></span></li>
         </ul>
       </div>
     </div>
     <div class="wrap copy"><span>© <span data-year></span> هاي لاين للمطابخ — HighLine Kitchen. جميع الحقوق محفوظة.</span><a href="/design" class="link-arrow">صمّم مطبخك بالـ 3D<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></div>
   </footer>
 
-  <a class="wa-float" data-wa="السلام عليكم، عندي استفسار عن تصميم مطبخ أو دولاب" aria-label="تواصل عبر واتساب"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg></a>
+  <a class="wa-float" data-wa="السلام عليكم، عندي استفسار عن تصميم مطبخ أو دولاب أو وحدة تلفزيون" aria-label="تواصل عبر واتساب"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg></a>
   <nav class="mbar" aria-label="تواصل سريع">
     <a data-tel="0"><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg>اتصل</a>
-    <a class="m-wa" data-wa="السلام عليكم، عندي استفسار عن تصميم مطبخ أو دولاب"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>واتساب</a>
+    <a class="m-wa" data-wa="السلام عليكم، عندي استفسار عن تصميم مطبخ أو دولاب أو وحدة تلفزيون"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>واتساب</a>
     <a class="m-3d" href="#order"><svg class="ic"><use href="/img/icons.svg#i-ruler"/></svg>اطلب زيارة قياس</a>
   </nav>
 

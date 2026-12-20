@@ -8,6 +8,12 @@ export const CONFIG = {
   email: 'Info@highline-kitchen.com',
   address: 'جدة – حي السلامة – شارع قريش',
   responseTime: 'خلال 24 إلى 48 ساعة',
+  // Showroom hours (Saudi time). days: 0 = Sunday … 6 = Saturday; periods as HH:MM.
+  hours: {
+    daysAr: 'من السبت إلى الخميس', closedAr: 'الجمعة: مغلق',
+    periodsAr: ['9:00 صباحاً – 12:00 ظهراً', '5:00 عصراً – 10:30 مساءً'],
+    days: [6, 0, 1, 2, 3, 4], periods: [['09:00', '12:00'], ['17:00', '22:30']],
+  },
   // Showroom location
   mapUrl: 'https://maps.app.goo.gl/7oJuj83j1J5Q8PcK6',
   mapEmbed: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3709.7142718192217!2d39.1583165!3d21.5970735!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x15c3d1ed40d8fb4d%3A0x43970641b992ef0b!2zSGlnaExpbmUgS2l0Y2hlbiB8INmH2KfZiiDZhNin2YrZhiDZhNmE2YXYt9in2KjYrg!5e0!3m2!1sar!2ssa!4v1788371871326!5m2!1sar!2ssa',
