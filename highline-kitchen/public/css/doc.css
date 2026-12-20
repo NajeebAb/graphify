@@ -1,0 +1,16 @@
+/* Text pages (policies) and the 404 page */
+.doc-hero { background: var(--ink); color: #fff; padding: calc(var(--header) + 60px) 0 54px; position: relative; overflow: hidden; }
+.doc-hero::after { content: ''; position: absolute; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, rgba(227, 30, 37, .25), transparent 65%); top: -220px; left: -140px; pointer-events: none; }
+.doc-hero h1 { font-size: clamp(1.9rem, 4vw, 2.9rem); margin-top: 14px; position: relative; z-index: 1; }
+.doc { max-width: 860px; padding: 56px 0 90px; }
+.doc h2 { font-size: 1.35rem; margin: 38px 0 12px; padding-inline-start: 14px; border-inline-start: 3px solid var(--red); }
+.doc h3 { font-size: 1.1rem; margin: 26px 0 10px; }
+.doc p { margin: 0 0 14px; color: #3a3836; }
+.doc ul, .doc ol { margin: 0 0 18px; padding-inline-start: 22px; display: grid; gap: 6px; color: #3a3836; }
+.doc li::marker { color: var(--red); }
+.doc > p:first-child { font-size: 1.08rem; color: var(--text); }
+
+.nf { min-height: calc(100vh - 200px); display: grid; place-items: center; text-align: center; padding: calc(var(--header) + 60px) 0 80px; }
+.nf-code { font-family: var(--font-h); font-size: clamp(5rem, 16vw, 9rem); font-weight: 800; line-height: 1; color: var(--red); }
+.nf h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 10px 0 12px; }
+.nf-btns { display: flex; gap: 12px; justify-content: center; margin-top: 26px; flex-wrap: wrap; }

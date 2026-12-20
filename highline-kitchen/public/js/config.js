@@ -19,15 +19,9 @@ export const CONFIG = {
     facebook: 'https://www.facebook.com/profile.php?id=61560584368715',
     linkedin: 'https://www.linkedin.com/company/highline-kitchen/',
   },
-  // Policy pages on the main company site
-  links: {
-    warranty: 'https://highline-kitchen.com/warranty-policy-and-after-sales-service/',
-    privacy: 'https://highline-kitchen.com/privacy-policy/',
-    terms: 'https://highline-kitchen.com/terms-and-conditions-of-use/',
-    store: 'https://highline-kitchen.com/estore/',
-    offers: 'https://highline-kitchen.com/offers/',
-    blog: 'https://highline-kitchen.com/%d8%a7%d9%84%d9%85%d8%af%d9%88%d9%86%d8%a9/',
-  },
+  // Policy pages (moved from the old WordPress site)
+  links: { warranty: '/warranty', privacy: '/privacy', terms: '/terms' },
+
   cities: ['جدة', 'مكة المكرمة', 'المدينة المنورة', 'الطائف', 'رابغ', 'ينبع', 'الرياض', 'الدمام', 'الخبر', 'أبها', 'خميس مشيط', 'جازان', 'تبوك', 'أخرى'],
   contactTimes: ['صباحاً (9 - 12)', 'ظهراً (12 - 4)', 'مساءً (4 - 9)', 'أي وقت'],
 };

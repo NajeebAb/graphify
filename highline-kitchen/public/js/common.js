@@ -20,7 +20,7 @@ $$('[data-email]').forEach((n) => (n.textContent = CONFIG.email));
 $$('[data-address]').forEach((n) => (n.textContent = CONFIG.address));
 $$('[data-map]').forEach((a) => ext(a, CONFIG.mapUrl));
 $$('[data-social]').forEach((a) => { const u = CONFIG.socials[a.dataset.social]; if (u) ext(a, u); else a.remove(); });
-$$('[data-link]').forEach((a) => { const u = CONFIG.links[a.dataset.link]; if (u) ext(a, u); else a.closest('li')?.remove(); });
+$$('[data-link]').forEach((a) => { const u = CONFIG.links[a.dataset.link]; if (!u) a.closest('li')?.remove(); else if (u.startsWith('/')) a.href = u; else ext(a, u); });
 $$('[data-year]').forEach((n) => (n.textContent = new Date().getFullYear()));
 
 // header: solid once the page scrolls
