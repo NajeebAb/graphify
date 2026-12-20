@@ -145,7 +145,8 @@ $('#useDesign').addEventListener('click', () => { captureSnapshot(); $('#order')
 const shareDlg = $('#shareDlg');
 $('#shareBtn').addEventListener('click', () => {
   const url = designUrl(state.design);
-  const text = `شوف تصميم مطبخي من هاي لاين للمطابخ 👇\n${describeDesign(state.design)}\n${url}`;
+  const mine = state.design.type === 'wardrobe' ? 'دولابي' : 'مطبخي';
+  const text = `شوف تصميم ${mine} من هاي لاين للمطابخ 👇\n${describeDesign(state.design)}\n${url}`;
   let img = '';
   try { img = studio ? studio.snapshot(1200, 750) : ''; } catch { img = ''; }
   $('#shareImg').hidden = !img; if (img) $('#shareImg').src = img;
@@ -156,7 +157,7 @@ $('#shareBtn').addEventListener('click', () => {
     setTimeout(() => ($('#shareCopy').textContent = 'نسخ الرابط'), 2000);
   };
   $('#shareNative').hidden = !navigator.share;
-  $('#shareNative').onclick = () => navigator.share({ title: 'تصميم مطبخي — هاي لاين للمطابخ', text: describeDesign(state.design), url }).catch(() => {});
+  $('#shareNative').onclick = () => navigator.share({ title: `تصميم ${mine} — هاي لاين للمطابخ`, text: describeDesign(state.design), url }).catch(() => {});
   shareDlg.showModal();
 });
 $('#shareClose').addEventListener('click', () => shareDlg.close());
@@ -230,7 +231,8 @@ function showErrors(bad) {
 form.addEventListener('input', (e) => e.target.closest('.field')?.classList.remove('invalid'));
 
 function summary(id, data) {
-  return [`السلام عليكم، أرسلت طلب مطبخ من الموقع.`, `رقم الطلب: ${id}`, `الاسم: ${data.name}`, `المدينة: ${data.city}${data.district ? ' - ' + data.district : ''}`,
+  const what = state.design.type === 'wardrobe' ? 'دولاب' : 'مطبخ';
+  return [`السلام عليكم، أرسلت طلب ${what} من الموقع.`, `رقم الطلب: ${id}`, `الاسم: ${data.name}`, `المدينة: ${data.city}${data.district ? ' - ' + data.district : ''}`,
     `التصميم: ${describeDesign(state.design)}`, data.area ? `المساحة التقريبية: ${data.area} م²` : ''].filter(Boolean).join('\n');
 }
 
@@ -258,7 +260,7 @@ form.addEventListener('submit', async (e) => {
     // email notification copy via Netlify Forms (best effort, the order is already saved)
     const nf = new URLSearchParams({ 'form-name': 'order-notification', orderId: out.id, name: data.name, phone: data.phone, city: data.city,
       district: data.district || '', area: data.area || '', contactTime: data.contactTime || '', design: describeDesign(state.design),
-      notes: data.notes || '', dashboard: location.origin + '/admin#' + out.id, subject: `طلب مطبخ جديد ${out.id} - ${data.name}`, website: '' });
+      notes: data.notes || '', dashboard: location.origin + '/admin#' + out.id, subject: `طلب ${state.design.type === 'wardrobe' ? 'دولاب' : 'مطبخ'} جديد ${out.id} - ${data.name}`, website: '' });
     fetch('/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: nf.toString() }).catch(() => {});
 
     $('#orderIdOut').textContent = out.id;
