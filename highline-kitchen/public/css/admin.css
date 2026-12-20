@@ -4,7 +4,12 @@ body.admin { background: #f4efe7; min-height: 100vh; }
 .login-card h1 { font-size: 1.35rem; margin: 16px 0 4px; }
 .login-card p { color: var(--muted); margin: 0 0 20px; }
 .login-card .field { text-align: start; }
-.logo-mark.big { width: 64px; height: 64px; font-size: 2rem; border-radius: 18px; margin: 0 auto; }
+/* brand: HighLine red instead of the old gold */
+:root { --gold: #e31e25; --gold-2: #c4161c; --font: 'IBM Plex Sans Arabic', system-ui, sans-serif; }
+.btn-gold { background: #e31e25; color: #fff; box-shadow: 0 10px 24px -10px rgba(227, 30, 37, .75); }
+.btn-gold:hover { background: #c4161c; box-shadow: 0 14px 30px -10px rgba(227, 30, 37, .9); }
+.logo-img { width: 36px; height: auto; display: block; }
+.logo-img.big { width: 64px; margin: 0 auto; }
 
 .top-actions { display: flex; gap: 8px; align-items: center; margin-inline-start: auto; flex-wrap: wrap; }
 .sync { color: #a99f90; font-size: .82rem; }
@@ -19,7 +24,8 @@ body.admin { background: #f4efe7; min-height: 100vh; }
 
 .toolbar { display: flex; gap: 10px; margin-bottom: 16px; }
 .toolbar input, .toolbar select { font: inherit; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
-.toolbar input { flex: 1; }
+.toolbar input { flex: 1; min-width: 0; } /* inputs default to ~20ch: without min-width they push the page wider than a phone */
+.toolbar select { flex: none; max-width: 45%; }
 
 .orders { display: flex; flex-direction: column; gap: 10px; }
 .order-row { display: grid; grid-template-columns: 84px 1.3fr 1fr 1.4fr auto; gap: 16px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; text-align: start; font: inherit; color: inherit; width: 100%; transition: box-shadow .15s; }
