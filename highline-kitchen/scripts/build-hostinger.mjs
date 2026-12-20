@@ -72,7 +72,7 @@ ${rules.join('\n')}
 </IfModule>
 
 <IfModule mod_headers.c>
-<FilesMatch "\\.(webp|jpg|png|svg)$">
+<FilesMatch "\\.(webp|jpg|png|svg|mp4)$">
 Header set Cache-Control "public, max-age=2592000"
 </FilesMatch>
 <FilesMatch "\\.(html|js|css)$">

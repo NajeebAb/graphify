@@ -1,12 +1,20 @@
 // Shared geometry helpers + the material palette for one design.
 import * as THREE from '/vendor/three.module.min.js';
 import { RoundedBoxGeometry } from '/vendor/addons/geometries/RoundedBoxGeometry.js';
-import { STYLES, CABINETS, COUNTERS, WALLS } from '../designs.js';
+import { STYLES, CABINETS, COUNTERS, WALLS, lum } from '../designs.js';
 import { marbleTexture, speckleTexture, concreteTexture, woodTexture, floorTextures, skyTexture, nightSkyTexture, fadeTexture, radialTexture, rattanTexture, scallopTexture } from './textures.js';
 
 // Module-level caches: textures and geometries are reusable across viewers.
 const texCache = new Map(), geoCache = new Map();
 export const cachedTex = (key, make) => { if (!texCache.has(key)) texCache.set(key, make()); return texCache.get(key); };
+// Sample photos load in the background: viewers redraw when one arrives.
+const loader = new THREE.TextureLoader(), texListeners = new Set();
+export const onTextureLoad = (f) => { texListeners.add(f); return () => texListeners.delete(f); };
+const photoTex = (url) => {
+  const t = loader.load(url, () => texListeners.forEach((f) => f()));
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+};
 const geo = (key, make) => { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); };
 const k3 = (...n) => n.map((v) => (typeof v === 'number' ? v.toFixed(4) : v)).join('|');
 
@@ -45,7 +53,11 @@ export function createPalette(design, { fake = false } = {}) {
 
   // cabinet fronts
   let front;
-  if (cab.wood) {
+  if (cab.tex) { // HighLine's own sample photo as the surface
+    const map = cachedTex('img-' + design.cabinet, () => photoTex(cab.img));
+    front = st.finish === 'gloss' ? Ph({ map, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.15 })
+      : st.finish === 'matte' ? S({ map, roughness: 0.7 }) : Ph({ map, roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.35 });
+  } else if (cab.wood) {
     const map = cachedTex('wood-' + design.cabinet, () => woodTexture(cab.color, cab.dark, 5));
     front = st.finish === 'gloss' ? Ph({ map, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15 }) : S({ map, roughness: 0.6 });
   } else if (st.finish === 'gloss') front = Ph({ color: cab.color, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
@@ -89,7 +101,7 @@ export function createPalette(design, { fake = false } = {}) {
     shade: S({ color: st.pendant === 'dome' ? '#151515' : '#c9a55c', metalness: st.pendant === 'dome' ? 0.2 : 0.85, roughness: 0.32, side: THREE.DoubleSide }),
     opal: Ph({ color: '#fffaf0', emissive: '#ffe7b8', emissiveIntensity: 0.9, roughness: 0.3, transmission: 0, transparent: true, opacity: 0.92 }),
     rattan: S({ map: cachedTex('rattan', rattanTexture), roughness: 0.8, side: THREE.DoubleSide }),
-    fabric: S({ color: design.cabinet === 'black' ? '#d8cbb0' : st.stool === 'classic' ? '#e8dcc6' : '#3d3a37', roughness: 0.92 }),
+    fabric: S({ color: lum(design.cabinet) < 0.02 ? '#d8cbb0' : st.stool === 'classic' ? '#e8dcc6' : '#3d3a37', roughness: 0.92 }),
     leather: S({ color: '#6b4429', roughness: 0.55 }),
     oak: S({ map: cachedTex('wood-oak-props', () => woodTexture('#c49a6c', '#8a6440', 9)), roughness: 0.55 }),
     darkWood: S({ map: cachedTex('wood-walnut-props', () => woodTexture('#6a4631', '#3b2416', 4)), roughness: 0.55 }),
@@ -113,7 +125,7 @@ export function createPalette(design, { fake = false } = {}) {
   P.cloth = ['#ece6dc', '#c8b49b', '#8c7b69', '#3e3b38', '#f6f3ee', '#6f7f8f', '#a8a29a', '#5b4a3c'].map((c) => S({ color: c, roughness: 0.95 }));
   P.wframe = design.wframe === 'black' ? metal('#1d1d1d', 0.35) : metal('#c9a55c', 0.22);
   P.mirror = Ph({ color: '#cfd6da', metalness: 0.2, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }); // reads as a silvered mirror without real reflections
-  P.rug = S({ color: design.cabinet === 'black' || design.cabinet === 'walnut' ? '#cfc4b4' : '#e3dacd', roughness: 1 });
+  P.rug = S({ color: lum(design.cabinet) < 0.12 ? '#cfc4b4' : '#e3dacd', roughness: 1 }); // darker rug with dark units
   P.velvet = S({ color: '#3b3434', roughness: 0.9 });
   // evening-only light effects (hidden in day mode)
   const add = (map, opacity) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity, toneMapped: false });

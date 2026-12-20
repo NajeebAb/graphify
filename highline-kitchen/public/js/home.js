@@ -1,7 +1,7 @@
 // Home page: hero slider, counters, design-style strip, gallery lightbox, map.
 import { $, $$ } from './common.js';
 import { CONFIG } from './config.js';
-import { STYLES } from './designs.js';
+import { STYLES, CABINETS, MATS } from './designs.js';
 
 // ---------- hero slider ----------
 const slides = $$('#heroSlides .slide'), texts = $$('#heroTexts .hero-text'), dots = $$('#heroDots button');
@@ -64,3 +64,28 @@ addEventListener('keydown', (e) => {
   if (lb.hidden) return;
   if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') show(li - 1); else if (e.key === 'ArrowLeft') show(li + 1);
 });
+
+// ---------- materials: every catalogue colour as its sample photo, linking to the 3D designer ----------
+for (const box of $$('[data-swatches]')) {
+  for (const [id, c] of Object.entries(CABINETS)) {
+    if (c.mat !== box.dataset.swatches) continue;
+    const a = Object.assign(document.createElement('a'), { className: 'mat-sw', href: `/design?cabinet=${id}`, title: `${c.nameAr} — ${c.code}` });
+    a.setAttribute('aria-label', `${c.nameAr} ${c.code}`);
+    a.style.backgroundImage = `url(${c.img})`;
+    box.append(a);
+  }
+}
+for (const a of $$('[data-design-mat]')) a.href = `/design?cabinet=${MATS[a.dataset.designMat].def}`;
+
+// ---------- project videos: load and play only when tapped; one plays at a time ----------
+for (const card of $$('.reel')) {
+  card.addEventListener('click', () => {
+    for (const v of $$('.reel video')) v.pause();
+    let v = card.querySelector('video');
+    if (!v) {
+      v = Object.assign(document.createElement('video'), { src: card.dataset.src, controls: true, playsInline: true, preload: 'auto', poster: card.querySelector('img').src });
+      card.classList.add('playing'); card.append(v);
+    }
+    v.play().catch(() => {});
+  });
+}

@@ -2,6 +2,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import { box, rbox, mesh, cylGeo, sphGeo, torGeo, latheGeo, circleGeo, planeGeo } from './kit.js';
 import { rng } from './textures.js';
+import { lum } from '../designs.js';
 
 const modX = (run, type, last = false) => {
   let x = 0, found = null;
@@ -15,7 +16,7 @@ function boards(g, P, x, y) {
   rbox(g, 0.24, 0.34, 0.022, P.darkWood, x + 0.1, y + 0.17, 0.08, { rot: [-0.1, 0, 0.04] }, 0.03);
 }
 function coffeeMachine(g, P, x, y) {
-  const dark = P.st.finish === 'gloss' && P.design.cabinet !== 'white' ? P.brushed : P.ceramicDark;
+  const dark = P.st.finish === 'gloss' && lum(P.design.cabinet) < 0.6 ? P.brushed : P.ceramicDark;
   rbox(g, 0.26, 0.36, 0.36, P.brushed, x, y + 0.18, 0.2, {}, 0.02);
   rbox(g, 0.22, 0.12, 0.02, P.blackGlass, x, y + 0.27, 0.385, {}, 0.005);
   box(g, 0.2, 0.012, 0.12, dark, x, y + 0.03, 0.36);
@@ -29,7 +30,7 @@ function jars(g, P, x, y) {
 }
 function vase(g, P, x, y, z = 0.25) {
   const v = latheGeo('vase', [[0, 0], [0.06, 0.005], [0.085, 0.08], [0.06, 0.2], [0.035, 0.26], [0.04, 0.28]]);
-  mesh(g, v, P.st.finish === 'gloss' && P.design.cabinet === 'black' ? P.ceramic : P.ceramicDark, x, y, z);
+  mesh(g, v, P.st.finish === 'gloss' && lum(P.design.cabinet) < 0.02 ? P.ceramic : P.ceramicDark, x, y, z);
   const r = rng(Math.round(x * 100));
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + r(), lean = 0.15 + r() * 0.3, len = 0.32 + r() * 0.25;

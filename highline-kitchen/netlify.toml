@@ -18,6 +18,11 @@
 # Old WordPress addresses (highline-kitchen.com) -> new pages, so saved links and Google results keep working
 
 [[redirects]]
+  from = "/catalog"
+  to = "/catalog.html"
+  status = 200
+
+[[redirects]]
   from = "/privacy"
   to = "/privacy.html"
   status = 200

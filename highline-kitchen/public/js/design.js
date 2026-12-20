@@ -1,7 +1,7 @@
 // 3D design page: studio (options, lighting, camera), intro animation, order form.
 import { $, $$, waLink } from './common.js';
 import { CONFIG } from './config.js';
-import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, resolveDesign, describeDesign } from './designs.js';
+import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, MATS, matOf, resolveDesign, describeDesign } from './designs.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
@@ -50,7 +50,19 @@ chipGroup($('#optLayout'), LAYOUTS, 'layout', (id, l) => {
   b.append(el('span', { textContent: l.nameAr })); return b;
 });
 const swatch = (name, bg) => { const b = el('button', { className: 'swatch', title: name, ariaLabel: name }); b.style.background = bg; return b; };
-chipGroup($('#optCabinet'), CABINETS, 'cabinet', (id, c) => swatch(c.nameAr, c.wood ? `repeating-linear-gradient(90deg, ${c.color} 0 5px, ${c.dark} 5px 6px)` : c.color));
+// HighLine's catalogue colours, shown as their sample photos; one material line at a time
+const REAL_COLOURS = Object.fromEntries(Object.entries(CABINETS).filter(([, c]) => c.mat));
+chipGroup($('#optCabinet'), REAL_COLOURS, 'cabinet', (id, c) => { const b = swatch(`${c.nameAr} — ${c.code}`, `center / cover url(${c.img})`); b.dataset.mat = c.mat; return b; });
+const lastColour = {}; // switching line returns to the colour last picked in that line
+for (const [id, m] of Object.entries(MATS)) {
+  const b = el('button', { className: 'chip', type: 'button', textContent: m.nameAr }); b.dataset.id = id;
+  b.addEventListener('click', () => {
+    const cur = matOf(state.design.cabinet);
+    if (cur) lastColour[cur] = state.design.cabinet;
+    if (cur !== id) setDesign({ ...state.design, cabinet: lastColour[id] || m.def });
+  });
+  $('#optMat').append(b);
+}
 chipGroup($('#optCounter'), COUNTERS, 'counter', (id, c) => swatch(c.nameAr, c.swatch));
 chipGroup($('#optFloor'), FLOORS, 'floor', (id, f) => swatch(f.nameAr, f.swatch));
 chipGroup($('#optWall'), WALLS, 'wall', (id, w) => swatch(w.nameAr, w.color));
@@ -81,6 +93,11 @@ function syncUI() {
     for (const b of $(sel).children) b.setAttribute('aria-pressed', String(b.dataset.id === d[key]));
     $(val).textContent = items[d[key]]?.nameAr || ''; // kitchen designs have no wardrobe fields and vice versa
   }
+  const line = matOf(d.cabinet), c = CABINETS[d.cabinet];
+  for (const b of $('#optMat').children) b.setAttribute('aria-pressed', String(b.dataset.id === line));
+  for (const b of $('#optCabinet').children) b.hidden = b.dataset.mat !== (line || 'chipboard'); // old generic colours: show the first line
+  $('#valMat').textContent = MATS[line]?.nameAr || '';
+  $('#valCabinet').textContent = c?.mat ? `${c.nameAr} • ${c.code}` : c?.nameAr || '';
   const w = d.type === 'wardrobe', tv = d.type === 'tv', T = txt();
   document.body.dataset.type = d.type;
   document.body.classList.toggle('type-wardrobe', w);

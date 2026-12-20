@@ -9,7 +9,7 @@ import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { resolveDesign } from './designs.js';
 import { setTextureScale } from './3d/textures.js';
-import { createPalette } from './3d/kit.js';
+import { createPalette, onTextureLoad } from './3d/kit.js';
 import { buildRun, H } from './3d/builders.js';
 import { layoutSpec, wardrobeSpec, tvSpec } from './3d/layout.js';
 import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './3d/wardrobe.js';
@@ -133,6 +133,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   let kitchen = null, palette = null, spec = null, current = null, dirty = true;
   const retired = [];
   const invalidate = () => { dirty = true; };
+  const stopTexWatch = onTextureLoad(() => { renderer.shadowMap.needsUpdate = true; invalidate(); });
   controls.addEventListener('change', invalidate);
 
   function build(design, reframe) {
@@ -386,7 +387,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     resize,
     get quality() { return composer ? 'high' : 'standard'; },
     dispose() {
-      cancelAnimationFrame(frameReq); ro.disconnect(); io.disconnect(); controls.dispose();
+      cancelAnimationFrame(frameReq); ro.disconnect(); io.disconnect(); controls.dispose(); stopTexWatch();
       palette?.dispose(); retired.forEach((p) => p.dispose()); composer?.dispose(); envTex.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
