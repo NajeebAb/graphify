@@ -19,6 +19,8 @@ export const CONFIG = {
     facebook: 'https://www.facebook.com/profile.php?id=61560584368715',
     linkedin: 'https://www.linkedin.com/company/highline-kitchen/',
   },
+  // Where orders are saved. Empty = this same site (Netlify). The Hostinger copy (npm run build:hostinger) sets the Netlify address here.
+  api: '',
   // Policy pages (moved from the old WordPress site)
   links: { warranty: '/warranty', privacy: '/privacy', terms: '/terms' },
 

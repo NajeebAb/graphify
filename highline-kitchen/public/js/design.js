@@ -250,7 +250,7 @@ form.addEventListener('submit', async (e) => {
   $('#formError').hidden = true;
   if (!state.snapshot) captureSnapshot();
   try {
-    const res = await fetch('/api/orders', {
+    const res = await fetch(CONFIG.api + '/api/orders', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...data, area: data.area ? toLatin(data.area) : '', design: state.design, snapshot: state.snapshot }),
     });
@@ -261,7 +261,7 @@ form.addEventListener('submit', async (e) => {
     const nf = new URLSearchParams({ 'form-name': 'order-notification', orderId: out.id, name: data.name, phone: data.phone, city: data.city,
       district: data.district || '', area: data.area || '', contactTime: data.contactTime || '', design: describeDesign(state.design),
       notes: data.notes || '', dashboard: location.origin + '/admin#' + out.id, subject: `طلب ${state.design.type === 'wardrobe' ? 'دولاب' : 'مطبخ'} جديد ${out.id} - ${data.name}`, website: '' });
-    fetch('/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: nf.toString() }).catch(() => {});
+    fetch(CONFIG.api + '/', { method: 'POST', mode: CONFIG.api ? 'no-cors' : 'same-origin', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: nf.toString() }).catch(() => {});
 
     $('#orderIdOut').textContent = out.id;
     $('#waAfter').href = waLink(summary(out.id, data));

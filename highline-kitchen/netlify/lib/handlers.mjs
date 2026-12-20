@@ -4,6 +4,12 @@ import { verifyToken, checkPassword, signToken } from './auth.mjs';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const ID_RE = /^HK-\d{6}-[A-Z0-9]{4}$/;
+// The site may also be served from the company domain on other hosting; only placing an order is allowed from there.
+const ORDER_ORIGINS = new Set(['https://highline-kitchen.com', 'https://www.highline-kitchen.com']);
+const corsFor = (req) => {
+  const origin = req.headers.get('origin');
+  return ORDER_ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : null;
+};
 
 /** store: { get(key) -> obj|null, set(key, obj), list() -> keys[], delete(key) } */
 export function createOrdersHandler(store, getSecret) {
@@ -12,23 +18,36 @@ export function createOrdersHandler(store, getSecret) {
     return verifyToken(h.replace(/^Bearer\s+/i, ''), getSecret());
   };
 
+  const createOrder = async (req) => {
+    let body;
+    try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+    const r = validateOrder(body);
+    if (!r.ok) return json({ error: 'invalid', fields: r.errors }, 400);
+    let orderId;
+    for (let i = 0; i < 5; i++) {
+      orderId = makeOrderId();
+      if (!(await store.get(orderId))) break;
+    }
+    const order = { id: orderId, ...r.order, status: 'new', staffNotes: '', measureDate: '', createdAt: new Date().toISOString() };
+    await store.set(orderId, order);
+    return json({ id: orderId }, 201);
+  };
+
   return async (req, params = {}) => {
     const id = params.id;
     if (id && !ID_RE.test(id)) return json({ error: 'not_found' }, 404);
 
+    if (req.method === 'OPTIONS' && !id) {
+      const cors = corsFor(req);
+      return new Response(null, { status: 204, headers: cors ? { ...cors, 'access-control-allow-methods': 'POST',
+        'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } : {} });
+    }
+
     if (req.method === 'POST' && !id) {
-      let body;
-      try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
-      const r = validateOrder(body);
-      if (!r.ok) return json({ error: 'invalid', fields: r.errors }, 400);
-      let orderId;
-      for (let i = 0; i < 5; i++) {
-        orderId = makeOrderId();
-        if (!(await store.get(orderId))) break;
-      }
-      const order = { id: orderId, ...r.order, status: 'new', staffNotes: '', measureDate: '', createdAt: new Date().toISOString() };
-      await store.set(orderId, order);
-      return json({ id: orderId }, 201);
+      const res = await createOrder(req);
+      const cors = corsFor(req);
+      if (cors) for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+      return res;
     }
 
     if (!authed(req)) return json({ error: 'unauthorized' }, 401);
