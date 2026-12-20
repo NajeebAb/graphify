@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path';
 const src = 'node_modules/three';
 const entry = ['controls/OrbitControls.js', 'environments/RoomEnvironment.js', 'geometries/RoundedBoxGeometry.js',
-  'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/OutputPass.js',
+  'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/OutputPass.js',
   'postprocessing/UnrealBloomPass.js', 'lights/RectAreaLightUniformsLib.js'];
 rmSync('public/vendor', { recursive: true, force: true });
 mkdirSync('public/vendor/addons', { recursive: true });

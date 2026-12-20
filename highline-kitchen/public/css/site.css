@@ -16,6 +16,7 @@
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header) + 10px); -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--font); color: var(--text); background: var(--paper); line-height: 1.75; font-size: 16.5px; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 img { max-width: 100%; display: block; }
+main { overflow-x: clip; } /* body-level overflow would be handed to the viewport and not clip on mobile; clip does not break position: sticky */
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3, h4 { font-family: var(--font-h); line-height: 1.3; margin: 0; letter-spacing: -.01em; }

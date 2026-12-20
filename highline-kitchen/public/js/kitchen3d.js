@@ -5,7 +5,6 @@ import { OrbitControls } from '/vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from '/vendor/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from '/vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '/vendor/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from '/vendor/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { resolveDesign } from './designs.js';
@@ -100,7 +99,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 export function createKitchenViewer(canvas, { sway = false, interactive = true, quality = defaultQuality(), mood: startMood = 'day', intro = false, onFrame, onIntroEnd } = {}) {
   const high = quality === 'high';
   setTextureScale(high ? 1 : 0.5);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !high, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.25 : 2); // AO/bloom cost scales with pixels
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -155,11 +154,6 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
-    const gtao = new GTAOPass(scene, camera, 1, 1);
-    gtao.output = GTAOPass.OUTPUT.Default; gtao.blendIntensity = 0.9;
-    gtao.updateGtaoMaterial({ radius: 0.3, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 16 });
-    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
-    composer.addPass(gtao);
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 1);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
@@ -178,7 +172,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     // Dispose the old materials only after the new scene has rendered: disposing first would release their
     // shader programs, forcing a full recompile (a multi-second freeze on laptops) on every design change.
     if (palette) retired.push(palette);
-    palette = createPalette(design, { fake: !composer });
+    palette = createPalette(design, { fake: true });
     spec = withViews(layoutSpec(design.layout));
     kitchen = new THREE.Group();
     kitchen.add(buildRoom(palette, { windowX: spec.windowX, artZ: spec.artZ ?? 4.1 }));

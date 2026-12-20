@@ -40,12 +40,12 @@ export function front(g, P, w, h, cx, cy, zf, kind = 'doorR') {
     const rail = Math.min(0.07, fw * 0.16, fh * 0.22);
     rbox(g, fw, fh, FRONT_T * 0.55, P.front, cx, cy, zf + FRONT_T * 0.28, {}, 0.002);
     const zr = zf + FRONT_T * 0.6;
-    rbox(g, fw, rail, FRONT_T * 0.8, P.front, cx, cy + fh / 2 - rail / 2, zr, {}, 0.003);
-    rbox(g, fw, rail, FRONT_T * 0.8, P.front, cx, cy - fh / 2 + rail / 2, zr, {}, 0.003);
-    rbox(g, rail, fh - rail * 2, FRONT_T * 0.8, P.front, cx - fw / 2 + rail / 2, cy, zr, {}, 0.003);
-    rbox(g, rail, fh - rail * 2, FRONT_T * 0.8, P.front, cx + fw / 2 - rail / 2, cy, zr, {}, 0.003);
+    rbox(g, fw, rail, FRONT_T * 0.8, P.front, cx, cy + fh / 2 - rail / 2, zr, {}, 0.005);
+    rbox(g, fw, rail, FRONT_T * 0.8, P.front, cx, cy - fh / 2 + rail / 2, zr, {}, 0.005);
+    rbox(g, rail, fh - rail * 2, FRONT_T * 0.8, P.front, cx - fw / 2 + rail / 2, cy, zr, {}, 0.005);
+    rbox(g, rail, fh - rail * 2, FRONT_T * 0.8, P.front, cx + fw / 2 - rail / 2, cy, zr, {}, 0.005);
   } else {
-    rbox(g, fw, fh, FRONT_T, P.front, cx, cy, zf + FRONT_T / 2, {}, 0.004);
+    rbox(g, fw, fh, FRONT_T, P.front, cx, cy, zf + FRONT_T / 2, {}, 0.006);
   }
   handle(g, P, kind, fw, fh, cx, cy, zf);
 }
@@ -89,7 +89,7 @@ function worktop(g, P, x0, x1, z0, z1, y, t, cuts = []) {
     if (b - a < 0.005 || d - c < 0.005) return;
     const m = P.counterMat(b - a, d - c);
     m.map.offset.set((a - x0) / 1.6, (c - z0) / 0.8);
-    rbox(g, b - a, t, d - c, m, (a + b) / 2, y - t / 2, (c + d) / 2, {}, 0.003);
+    rbox(g, b - a, t, d - c, m, (a + b) / 2, y - t / 2, (c + d) / 2, {}, 0.007); // ~2 px edge: a stable highlight, no shimmering dashes
   };
   let cursor = x0;
   for (const c of cuts.sort((p, q) => p.x0 - q.x0)) {

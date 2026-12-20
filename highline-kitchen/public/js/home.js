@@ -42,9 +42,9 @@ for (const [id, s] of Object.entries(STYLES)) {
 const map = $('#mapFrame');
 if (map) new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { map.src = CONFIG.mapEmbed; o.disconnect(); } }, { rootMargin: '400px' }).observe(map);
 
-// ---------- gallery lightbox ----------
-const items = $$('#gallery .g-item'), lb = $('#lightbox');
-let li = 0;
+// ---------- gallery lightbox (each [data-gallery] browses its own photos) ----------
+const lb = $('#lightbox');
+let items = [], li = 0;
 function show(i) {
   li = (i + items.length) % items.length;
   $('#lbImg').src = items[li].dataset.full; $('#lbImg').alt = items[li].querySelector('img').alt;
@@ -52,7 +52,10 @@ function show(i) {
   lb.hidden = false; document.body.style.overflow = 'hidden';
 }
 const close = () => { lb.hidden = true; document.body.style.overflow = ''; };
-items.forEach((it, i) => it.addEventListener('click', () => show(i)));
+$$('[data-gallery]').forEach((g) => {
+  const set = $$('.g-item', g);
+  set.forEach((it, i) => it.addEventListener('click', () => { items = set; show(i); }));
+});
 $('#lbClose')?.addEventListener('click', close);
 $('#lbPrev')?.addEventListener('click', () => show(li - 1));
 $('#lbNext')?.addEventListener('click', () => show(li + 1));

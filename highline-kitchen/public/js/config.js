@@ -4,11 +4,7 @@ export const CONFIG = {
   brandEn: 'HighLine Kitchen',
   // WhatsApp number in international format, digits only
   whatsapp: '966506573897',
-  phones: [
-    { display: '+966 50 657 3897', tel: '+966506573897' },
-    { display: '+966 59 778 9253', tel: '+966597789253' },
-    { display: '056 499 4091', tel: '+966564994091' },
-  ],
+  phones: [{ display: '+966 50 657 3897', tel: '+966506573897' }], // the only contact number shown on the site
   email: 'Info@highline-kitchen.com',
   address: 'جدة – حي السلامة – شارع قريش',
   responseTime: 'خلال 24 إلى 48 ساعة',
