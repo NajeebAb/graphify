@@ -140,3 +140,17 @@
   .form { padding: 24px 18px; }
 }
 .design-page .wa-float { left: auto; right: 24px; }
+
+/* wall-length sliders */
+.sizes .size { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; font-size: .9rem; margin-top: 6px; }
+.sizes .size small { color: var(--muted); font-weight: 500; }
+.sizes .size b { color: var(--red); font-family: var(--font-h); direction: ltr; white-space: nowrap; }
+.sizes input[type=range] { width: 100%; accent-color: var(--red); height: 32px; margin: 2px 0 8px; }
+.hint-note { color: var(--muted); font-size: .8rem; margin: 0; }
+/* share */
+.btn-share { background: var(--paper); color: var(--ink); border: 1.5px solid var(--line); margin-bottom: 10px; padding: 12px 18px; font-size: .92rem; }
+.btn-share:hover { border-color: var(--red); }
+.share-img { width: 100%; border-radius: 14px; aspect-ratio: 16 / 10; object-fit: cover; background: var(--sand); }
+.share-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.share-row .btn { padding: 12px 10px; font-size: .9rem; }
+.btn-link { background: none; color: var(--muted); padding: 8px; }

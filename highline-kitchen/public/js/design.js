@@ -5,7 +5,9 @@ import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, resolveDesig
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
-const state = { design: resolveDesign({ style: STYLES[params.get('style')] ? params.get('style') : 'modern' }), snapshot: '', sending: false };
+const KEYS = ['style', 'layout', 'cabinet', 'counter', 'floor', 'wall', 'glass', 'wa', 'wb'];
+const state = { design: resolveDesign(Object.fromEntries(KEYS.filter((k) => params.has(k)).map((k) => [k, params.get(k)]))), snapshot: '', sending: false };
+const designUrl = (d) => `${location.origin}/design?${new URLSearchParams(KEYS.map((k) => [k, d[k]]))}`;
 let studio = null;
 
 for (const n of $$('#respTime, [data-resp]')) n.textContent = CONFIG.responseTime;
@@ -23,7 +25,7 @@ function chipGroup(container, items, key, render) {
   for (const [id, item] of Object.entries(items)) {
     const b = render(id, item);
     b.dataset.id = id; b.type = 'button';
-    b.addEventListener('click', () => setDesign(key === 'style' ? resolveDesign({ style: id }) : { ...state.design, [key]: id }));
+    b.addEventListener('click', () => setDesign(key === 'style' ? resolveDesign({ style: id, wa: state.design.wa, wb: state.design.wb }) : { ...state.design, [key]: id }));
     container.append(b);
   }
 }
@@ -50,8 +52,24 @@ function syncUI() {
     $(val).textContent = items[d[key]].nameAr;
   }
   $('#studioLabel').textContent = `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
+  $('#sizeA').value = d.wa; $('#sizeB').value = d.wb; showSizes(d.wa, d.wb);
+  $('#rowB').hidden = d.layout === 'straight';
+  history.replaceState(null, '', designUrl(d).replace(location.origin, ''));
   $('#chosenText').textContent = describeDesign(d);
 }
+// ---------- wall lengths ----------
+const fmt = (cm) => (cm / 100).toFixed(1) + ' م';
+function showSizes(a, b) { $('#valA').textContent = fmt(a); $('#valB').textContent = fmt(b); }
+let sizeTimer = 0;
+for (const id of ['sizeA', 'sizeB']) {
+  $('#' + id).addEventListener('input', () => {
+    const a = +$('#sizeA').value, b = +$('#sizeB').value;
+    showSizes(a, b);
+    clearTimeout(sizeTimer); // rebuild once the finger slows down, not on every pixel
+    sizeTimer = setTimeout(() => setDesign({ ...state.design, wa: a, wb: b }), 220);
+  });
+}
+
 function setDesign(d) {
   state.design = resolveDesign(d);
   state.snapshot = ''; // stale once the design changes
@@ -82,6 +100,27 @@ $('#nextTab').addEventListener('click', (e) => openTab(+e.currentTarget.dataset.
 openTab(0);
 
 $('#useDesign').addEventListener('click', () => { captureSnapshot(); $('#order').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#f-name').focus({ preventScroll: true }), 700); });
+
+// ---------- share ----------
+const shareDlg = $('#shareDlg');
+$('#shareBtn').addEventListener('click', () => {
+  const url = designUrl(state.design);
+  const text = `شوف تصميم مطبخي من هاي لاين للمطابخ 👇\n${describeDesign(state.design)}\n${url}`;
+  let img = '';
+  try { img = studio ? studio.snapshot(1200, 750) : ''; } catch { img = ''; }
+  $('#shareImg').hidden = !img; if (img) $('#shareImg').src = img;
+  $('#shareSave').hidden = !img; if (img) $('#shareSave').href = img;
+  $('#shareWa').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  $('#shareCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); $('#shareCopy').textContent = '✓ تم النسخ'; } catch { prompt('انسخ الرابط:', url); }
+    setTimeout(() => ($('#shareCopy').textContent = 'نسخ الرابط'), 2000);
+  };
+  $('#shareNative').hidden = !navigator.share;
+  $('#shareNative').onclick = () => navigator.share({ title: 'تصميم مطبخي — هاي لاين للمطابخ', text: describeDesign(state.design), url }).catch(() => {});
+  shareDlg.showModal();
+});
+$('#shareClose').addEventListener('click', () => shareDlg.close());
+shareDlg.addEventListener('click', (e) => { if (e.target === shareDlg) shareDlg.close(); });
 
 // ---------- viewer controls ----------
 const press = (seg, attr, val) => { for (const b of $(seg).children) b.setAttribute('aria-pressed', String(b.dataset[attr] === val)); };

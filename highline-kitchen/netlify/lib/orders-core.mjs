@@ -23,6 +23,9 @@ export function normalizePhone(input) {
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max + 1) : '');
 const slug = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,30}$/.test(v) ? v : '');
 
+/** Wall length in cm, or 0 when missing / out of range. */
+const cm = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : 0; };
+
 export function validateOrder(body) {
   const b = body && typeof body === 'object' ? body : {};
   const errors = [];
@@ -54,6 +57,8 @@ export function validateOrder(body) {
     floor: slug(d.floor),
     wall: slug(d.wall),
     glass: slug(d.glass),
+    wa: cm(d.wa, 240, 540),
+    wb: cm(d.wb, 190, 480),
   };
 
   let snapshot = '';

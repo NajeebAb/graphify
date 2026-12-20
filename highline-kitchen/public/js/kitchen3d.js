@@ -10,7 +10,8 @@ import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.j
 import { resolveDesign } from './designs.js';
 import { setTextureScale } from './3d/textures.js';
 import { createPalette } from './3d/kit.js';
-import { buildRun, sumW, H } from './3d/builders.js';
+import { buildRun, H } from './3d/builders.js';
+import { layoutSpec } from './3d/layout.js';
 import { buildRoom } from './3d/room.js';
 import { pendant, linearPendant, floorPlant } from './3d/decor.js';
 
@@ -30,41 +31,6 @@ export function defaultQuality() {
 }
 
 // ---------- layouts ----------
-const BACK = [['corner', 0.6], ['drawers', 0.6], ['sink', 0.9], ['dish', 0.6], ['hob', 0.8], ['base', 0.6]];
-const BACK_STRAIGHT = [['tall-fridge', 0.7], ['tall-oven', 0.6], ['drawers', 0.6], ['sink', 0.9], ['dish', 0.6], ['hob', 0.8], ['base', 0.6]];
-const LEFT = [['tall-fridge', 0.7], ['tall-oven', 0.6], ['drawers', 0.6], ['base', 0.6]];
-const ISLAND = [['drawers', 0.6], ['base', 0.6], ['base', 0.6], ['drawers', 0.6]];
-const PEN = [['base', 0.6], ['drawers', 0.6], ['base', 0.6], ['base', 0.6]];
-
-function layoutSpec(layout) {
-  const backLen = sumW(BACK), leftLen = sumW(LEFT);
-  const back = { modules: BACK, pos: [0, 0, 0], rotY: 0, wall: true, window: true, role: 'back' };
-  const left = { modules: LEFT, pos: [0, 0, 0.6 + leftLen], rotY: Math.PI / 2, wall: true, role: 'left' };
-  const sinkX = 0.6 + 0.6 + 0.45;
-  switch (layout) {
-    case 'straight':
-      return { runs: [{ modules: BACK_STRAIGHT, pos: [0.4, 0, 0], rotY: 0, wall: true, window: true, role: 'straight' }],
-        windowX: 0.4 + 1.9 + 0.45, plant: [0.4, 1.35], artZ: 2.6,
-        views: { overview: { t: [2.8, 1.15, 0.9], c: [4.9, 1.7, 4.4] } } };
-    case 'u': {
-      const L = sumW(PEN);
-      return { runs: [back, left, { modules: PEN, pos: [backLen, 0, 0.6], rotY: -Math.PI / 2, wall: false, peninsula: true, role: 'pen' }],
-        windowX: sinkX, plant: [5.05, 0.4],
-        pendants: { line: 'z', a: [backLen - 0.14, 0.6], len: L },
-        views: { overview: { t: [2.1, 1.0, 1.55], c: [5.25, 1.9, 5.25] } } };
-    }
-    case 'island': {
-      const L = sumW(ISLAND), x0 = 1.6, zc = 2.45;
-      return { runs: [back, left, { modules: ISLAND, pos: [x0 + L, 0, zc], rotY: Math.PI, wall: false, island: true, role: 'island' }],
-        windowX: sinkX, plant: [4.75, 0.42],
-        pendants: { line: 'x', a: [x0, zc - 0.11], len: L },
-        views: { overview: { t: [2.15, 1.0, 1.7], c: [5.2, 1.85, 5.35] } } };
-    }
-    default:
-      return { runs: [back, left], windowX: sinkX, plant: [4.75, 0.42],
-        views: { overview: { t: [1.75, 1.1, 1.3], c: [4.9, 1.75, 4.7] } } };
-  }
-}
 function withViews(spec) {
   const { t, c } = spec.views.overview;
   const T = new THREE.Vector3(...t), C = new THREE.Vector3(...c);
@@ -173,7 +139,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     // shader programs, forcing a full recompile (a multi-second freeze on laptops) on every design change.
     if (palette) retired.push(palette);
     palette = createPalette(design, { fake: true });
-    spec = withViews(layoutSpec(design.layout));
+    spec = withViews(layoutSpec(design));
     kitchen = new THREE.Group();
     kitchen.add(buildRoom(palette, { windowX: spec.windowX, artZ: spec.artZ ?? 4.1 }));
     const stripSlots = [];
@@ -381,7 +347,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     setDesign(d) {
       endIntro(); finishAssembly();
       const next = resolveDesign(d);
-      const reframe = !current || current.layout !== next.layout;
+      const reframe = !current || current.layout !== next.layout || current.wa !== next.wa || current.wb !== next.wb;
       current = next; build(current, reframe);
       return current;
     },

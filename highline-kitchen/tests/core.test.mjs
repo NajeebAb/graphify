@@ -36,6 +36,11 @@ test('validateOrder keeps the glass wall-unit choice', () => {
   assert.equal(validateOrder({ ...good, design: { ...good.design, glass: 'accent' } }).order.design.glass, 'accent');
   assert.equal(validateOrder({ ...good, design: { glass: '<b>' } }).order.design.glass, '');
 });
+test('validateOrder keeps wall lengths in range', () => {
+  const d = validateOrder({ ...good, design: { ...good.design, wa: 365, wb: '280' } }).order.design;
+  assert.equal(d.wa, 365); assert.equal(d.wb, 280);
+  assert.equal(validateOrder({ ...good, design: { wa: 9000, wb: 'x' } }).order.design.wa, 0);
+});
 test('validateOrder requires name, phone, city', () => {
   const r = validateOrder({});
   assert.equal(r.ok, false);

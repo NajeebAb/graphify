@@ -89,6 +89,16 @@
           <div class="pane active" id="pane-1" role="tabpanel" aria-labelledby="tab-1">
             <div class="opt-group"><h3>النمط <span class="opt-val" id="valStyle"></span></h3><div class="style-cards" id="optStyle"></div></div>
             <div class="opt-group"><h3>شكل المطبخ <span class="opt-val" id="valLayout"></span></h3><div class="layout-cards" id="optLayout"></div></div>
+            <div class="opt-group sizes">
+              <h3>مقاسات مطبخك <span class="opt-val">تقريبية</span></h3>
+              <label class="size" for="sizeA"><span>طول الجدار الأساسي <small>(جدار المغسلة والشباك)</small></span><b id="valA"></b></label>
+              <input type="range" id="sizeA" min="240" max="540" step="10">
+              <div id="rowB">
+                <label class="size" for="sizeB"><span>طول الجدار الجانبي <small>(جدار الثلاجة والفرن)</small></span><b id="valB"></b></label>
+                <input type="range" id="sizeB" min="190" max="480" step="10">
+              </div>
+              <p class="hint-note">حرّك المؤشر ويتعدّل المطبخ على مقاسك. فريقنا يقيس بدقة في زيارة القياس.</p>
+            </div>
           </div>
           <div class="pane" id="pane-2" role="tabpanel" aria-labelledby="tab-2" hidden>
             <div class="opt-group"><h3>لون الخزائن <span class="opt-val" id="valCabinet"></span></h3><div class="swatches" id="optCabinet"></div></div>
@@ -102,6 +112,7 @@
         </div>
         <div class="panel-foot">
           <button class="btn btn-ghost-next" id="nextTab" type="button">التالي: الخزائن والسطح <svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></button>
+          <button class="btn btn-share btn-block" id="shareBtn" type="button"><svg class="ic"><use href="/img/icons.svg#i-send"/></svg>شارك تصميمك مع أهلك</button>
           <button class="btn btn-red btn-block btn-lg" id="useDesign" type="button"><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>أعجبني — اطلب هذا التصميم</button>
           <p class="small-note">بدون أي التزام — فريقنا يتواصل معك لتحديد موعد القياس.</p>
         </div>
@@ -227,6 +238,22 @@
     <a class="m-wa" data-wa="السلام عليكم، عندي استفسار عن تصميم مطبخ"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>واتساب</a>
     <a class="m-3d" href="#order"><svg class="ic"><use href="/img/icons.svg#i-ruler"/></svg>اطلب زيارة قياس</a>
   </nav>
+
+  <!-- Share dialog -->
+  <dialog id="shareDlg" class="dlg share-dlg">
+    <div class="dlg-in">
+      <img id="shareImg" class="share-img" alt="صورة تصميمك">
+      <h2>شارك تصميمك</h2>
+      <p>أرسله لأهلك أو أصحابك يشوفونه بالـ 3D ويعدّلون عليه.</p>
+      <a class="btn btn-wa btn-block" id="shareWa" target="_blank" rel="noopener"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>أرسل على واتساب</a>
+      <button class="btn btn-dark btn-block" id="shareNative" type="button" hidden><svg class="ic"><use href="/img/icons.svg#i-send"/></svg>مشاركة</button>
+      <div class="share-row">
+        <button class="btn btn-line" id="shareCopy" type="button">نسخ الرابط</button>
+        <a class="btn btn-line" id="shareSave" download="تصميم-مطبخي-هاي-لاين.jpg">حفظ الصورة</a>
+      </div>
+      <button class="btn btn-link" id="shareClose" type="button">إغلاق</button>
+    </div>
+  </dialog>
 
   <!-- Success dialog -->
   <dialog id="successDlg" class="dlg">

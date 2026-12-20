@@ -51,6 +51,8 @@ export const WALLS = {
 // hood: chimney | canopy | integrated ; pendant: dome | globe | lantern | linear | rattan
 // stool: modern | classic | gold | wood ; shelves: open shelves instead of one wall cabinet
 // Wall units: solid fronts, glass on the end units, or glass everywhere (lit inside, dishes on shelves)
+import { clampSize } from './3d/layout.js';
+
 export const GLASS = {
   none: { nameAr: 'بدون زجاج' },
   accent: { nameAr: 'زجاج جزئي' },
@@ -100,7 +102,7 @@ export const STYLES = {
 export function resolveDesign(d = {}) {
   const style = STYLES[d.style] ? d.style : 'modern';
   const def = STYLES[style].defaults;
-  return {
+  const out = {
     style,
     layout: LAYOUTS[d.layout] ? d.layout : def.layout,
     cabinet: CABINETS[d.cabinet] ? d.cabinet : def.cabinet,
@@ -109,9 +111,14 @@ export function resolveDesign(d = {}) {
     wall: WALLS[d.wall] ? d.wall : def.wall,
     glass: GLASS[d.glass] ? d.glass : def.glass || 'none',
   };
+  out.wa = clampSize(d.wa, 'wa', out.layout); // wall lengths in cm
+  out.wb = clampSize(d.wb, 'wb', out.layout);
+  return out;
 }
 
+const m = (cm) => (cm / 100).toFixed(1);
 export function describeDesign(d) {
   const r = resolveDesign(d);
-  return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${CABINETS[r.cabinet].nameAr} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}${r.glass === 'none' ? '' : ' • خزائن علوية ' + GLASS[r.glass].nameAr}`;
+  const size = r.layout === 'straight' ? `الجدار ${m(r.wa)}م` : `الجداران ${m(r.wa)}م × ${m(r.wb)}م`;
+  return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${CABINETS[r.cabinet].nameAr} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}${r.glass === 'none' ? '' : ' • خزائن علوية ' + GLASS[r.glass].nameAr} • ${size} (تقريبي)`;
 }
