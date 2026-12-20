@@ -109,6 +109,12 @@ export function createPalette(design, { fake = false } = {}) {
     aoBlob: new THREE.MeshBasicMaterial({ map: cachedTex('radial-k', () => radialTexture('#000000')), transparent: true, depthWrite: false, opacity: fake ? 0.45 : 0.25 }),
   };
   if (!P.stoolLeg) P.stoolLeg = P.oak;
+  // wardrobes: clothes, frame metal, mirror, rug, velvet trays
+  P.cloth = ['#ece6dc', '#c8b49b', '#8c7b69', '#3e3b38', '#f6f3ee', '#6f7f8f', '#a8a29a', '#5b4a3c'].map((c) => S({ color: c, roughness: 0.95 }));
+  P.wframe = design.wframe === 'black' ? metal('#1d1d1d', 0.35) : metal('#c9a55c', 0.22);
+  P.mirror = Ph({ color: '#cfd6da', metalness: 0.2, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }); // reads as a silvered mirror without real reflections
+  P.rug = S({ color: design.cabinet === 'black' || design.cabinet === 'walnut' ? '#cfc4b4' : '#e3dacd', roughness: 1 });
+  P.velvet = S({ color: '#3b3434', roughness: 0.9 });
   // evening-only light effects (hidden in day mode)
   const add = (map, opacity) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity, toneMapped: false });
   P.toe = S({ color: '#fff1cf', emissive: '#ffcf8a', emissiveIntensity: 5 });

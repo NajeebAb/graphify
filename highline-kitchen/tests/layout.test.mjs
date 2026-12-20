@@ -43,3 +43,27 @@ test('sizes are clamped to the room', () => {
   assert.equal(clampSize(50, 'wb', 'l'), 190);
   assert.equal(clampSize('abc', 'wa', 'straight'), 500);
 });
+
+import { wardrobeSpec, wardrobeUnits, clampW } from '../public/js/3d/layout.js';
+
+test('wardrobe sections fill the wall with sensible widths', () => {
+  for (const L of [1.8, 2.4, 3.6, 5.2]) {
+    const u = wardrobeUnits(L);
+    assert.ok(near(sumW(u), L, 0.002), `length ${L}`);
+    for (const [, w] of u) assert.ok(w >= 0.6 && w <= 1.0, `width ${w} for ${L}`);
+  }
+  assert.ok(wardrobeUnits(3.6).some(([k]) => k === 'hang') && wardrobeUnits(3.6).some(([k]) => k === 'shelves'));
+});
+
+test('wardrobe layouts: wall gets a window when there is room, L uses two walls', () => {
+  const wall = wardrobeSpec({ wlayout: 'wall', island: 'yes', ww: 300 });
+  assert.equal(wall.runs.length, 1); assert.ok(wall.windowX > 3.3); assert.ok(wall.island);
+  assert.equal(wardrobeSpec({ wlayout: 'wall', ww: 520 }).windowX, null);
+  const l = wardrobeSpec({ wlayout: 'l', island: 'no', ww: 360, wd: 280 });
+  assert.equal(l.runs.length, 2); assert.equal(l.island, null); assert.equal(l.pendants, null);
+  assert.ok(near(sumW(l.runs[1].units), 2.2, 0.002));
+});
+
+test('wardrobe sizes are clamped', () => {
+  assert.equal(clampW(9999, 'ww'), 520); assert.equal(clampW('x', 'wd'), 280);
+});

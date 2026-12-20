@@ -86,3 +86,47 @@ export function layoutSpec(design) {
       return { runs: [back, left], windowX, plant, views: view([1.75, 1.1, 1.3], [4.9, 1.75, 4.7]) };
   }
 }
+
+// ---------------- wardrobes / walk-in closets ----------------
+export const WSIZE = { ww: { min: 180, max: 520, def: 360 }, wd: { min: 180, max: 460, def: 280 } };
+export const clampW = (v, k) => { const s = WSIZE[k], n = Math.round(Number(v)); return !Number.isFinite(n) || n <= 0 ? s.def : Math.min(s.max, Math.max(s.min, n)); };
+const W_DEPTH = 0.6;
+const W_PATTERN = ['long', 'shelves', 'hang', 'drawers', 'hang', 'shoes', 'shelves', 'hang'];
+
+/** Split a wardrobe run into sections of about 0.8 m, following a pattern that mixes hanging, shelves, drawers and shoes. */
+export function wardrobeUnits(L, offset = 0) {
+  const n = Math.max(2, Math.round(L / 0.8)), w = +(L / n).toFixed(4);
+  return Array.from({ length: n }, (_, i) => [W_PATTERN[(i + offset) % W_PATTERN.length], w]);
+}
+
+/** Runs, island, window, decor and camera for a wardrobe design ({ wlayout, island, ww, wd } with sizes in cm). */
+export function wardrobeSpec(design) {
+  const a = clampW(design.ww, 'ww') / 100, b = clampW(design.wd, 'wd') / 100;
+  const withIsland = design.island !== 'no';
+  if (design.wlayout === 'wall') {
+    const x0 = 0.3, end = x0 + a, free = 5.6 - end;
+    const windowX = free >= 1.3 ? Math.min(5.0, end + free / 2) : null;
+    const cx = x0 + a / 2, len = Math.min(1.8, Math.max(1.0, a * 0.42));
+    return {
+      runs: [{ units: wardrobeUnits(a), pos: [x0, 0, 0], rotY: 0, role: 'back' }],
+      island: withIsland ? { x: cx, z: 2.45, len } : null,
+      pendants: withIsland ? { line: 'x', a: [cx - len / 2, 2.45], len } : null,
+      windowX, mirror: { z: 2.4 }, artZ: null,
+      plant: windowX === null && end + 0.7 < 5.6 ? [end + 0.45, 0.45] : null,
+      views: { overview: { t: [cx - 0.2, 1.2, 0.9], c: [cx + 1.7, 2.05 + Math.max(0, a - 3.6) * 0.15, 5.3 + Math.max(0, a - 3.6) * 0.9] } }, // step back for long walls
+    };
+  }
+  // L: back wall + left wall, the left run starts after the corner
+  const back = wardrobeUnits(a), left = wardrobeUnits(b - W_DEPTH, 3), leftLen = sumW(left);
+  const free = 5.6 - a, windowX = free >= 1.3 ? Math.min(5.0, a + free / 2) : null;
+  const ix = Math.min(Math.max(1.9, a / 2 + 0.45), 3.6), len = Math.min(1.8, Math.max(1.0, a * 0.38)), iz = Math.min(2.45, W_DEPTH + leftLen / 2 + 0.6);
+  const shift = (a - 3.6) / 2;
+  return {
+    runs: [{ units: back, pos: [0, 0, 0], rotY: 0, role: 'back' }, { units: left, pos: [0, 0, W_DEPTH + leftLen], rotY: Math.PI / 2, role: 'left' }],
+    island: withIsland ? { x: ix, z: iz, len } : null,
+    pendants: withIsland ? { line: 'x', a: [ix - len / 2, iz], len } : null,
+    windowX, mirror: null, artZ: null,
+    plant: windowX === null && a + 0.8 < 5.6 ? [a + 0.5, 0.45] : null,
+    views: { overview: { t: [1.9 + shift, 1.2, 1.5], c: [5.0 + shift, 1.75 + Math.max(0, b - 2.8) * 0.15, 5.1 + Math.max(0, b - 2.8) * 0.8] } },
+  };
+}

@@ -15,9 +15,9 @@ function handle(g, P, kind, fw, fh, cx, cy, zf) {
   const side = kind.endsWith('L') ? 1 : -1; // hinge side opposite to handle
   if (hs === 'bar') {
     const horiz = kind === 'drawer';
-    const len = horiz ? Math.min(0.36, fw * 0.6) : Math.min(kind === 'tall' ? 0.5 : 0.22, fh * 0.45);
+    const len = horiz ? Math.min(0.36, fw * 0.6) : Math.min(kind.startsWith('tall') ? 0.5 : 0.22, fh * 0.45);
     const hx = horiz ? cx : cx + side * (fw / 2 - 0.04);
-    const hy = horiz ? cy + fh / 2 - 0.045 : top ? cy - fh / 2 + len / 2 + 0.04 : kind === 'tall' ? cy : cy + fh / 2 - len / 2 - 0.05;
+    const hy = horiz ? cy + fh / 2 - 0.045 : top ? cy - fh / 2 + len / 2 + 0.04 : kind.startsWith('tall') ? cy : cy + fh / 2 - len / 2 - 0.05;
     const bar = mesh(g, cylGeo(0.006, 0.006, len, 12), P.handle, hx, hy, z + 0.03, { shadow: false, rot: horiz ? [0, 0, Math.PI / 2] : [0, 0, 0] });
     bar.castShadow = true;
     for (const s of [-1, 1]) mesh(g, cylGeo(0.004, 0.004, 0.03, 8), P.handle, hx + (horiz ? s * (len / 2 - 0.02) : 0), hy + (horiz ? 0 : s * (len / 2 - 0.02)), z + 0.015, { shadow: false, rot: [Math.PI / 2, 0, 0] });

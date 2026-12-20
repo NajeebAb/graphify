@@ -41,6 +41,11 @@ test('validateOrder keeps wall lengths in range', () => {
   assert.equal(d.wa, 365); assert.equal(d.wb, 280);
   assert.equal(validateOrder({ ...good, design: { wa: 9000, wb: 'x' } }).order.design.wa, 0);
 });
+test('validateOrder keeps wardrobe designs', () => {
+  const d = validateOrder({ ...good, design: { type: 'wardrobe', wstyle: 'glass', wlayout: 'l', wfront: 'glass', wframe: 'gold', island: 'yes', ww: 360, wd: 280 } }).order.design;
+  assert.equal(d.type, 'wardrobe'); assert.equal(d.wfront, 'glass'); assert.equal(d.ww, 360);
+  assert.equal(validateOrder({ ...good, design: { type: 'spaceship' } }).order.design.type, 'kitchen');
+});
 test('validateOrder requires name, phone, city', () => {
   const r = validateOrder({});
   assert.equal(r.ok, false);

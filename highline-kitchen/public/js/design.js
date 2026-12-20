@@ -1,13 +1,16 @@
 // 3D design page: studio (options, lighting, camera), intro animation, order form.
 import { $, $$, waLink } from './common.js';
 import { CONFIG } from './config.js';
-import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, resolveDesign, describeDesign } from './designs.js';
+import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, resolveDesign, describeDesign } from './designs.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
-const KEYS = ['style', 'layout', 'cabinet', 'counter', 'floor', 'wall', 'glass', 'wa', 'wb'];
-const state = { design: resolveDesign(Object.fromEntries(KEYS.filter((k) => params.has(k)).map((k) => [k, params.get(k)]))), snapshot: '', sending: false };
-const designUrl = (d) => `${location.origin}/design?${new URLSearchParams(KEYS.map((k) => [k, d[k]]))}`;
+const KEYS = { kitchen: ['style', 'layout', 'cabinet', 'counter', 'floor', 'wall', 'glass', 'wa', 'wb'],
+  wardrobe: ['type', 'wstyle', 'wlayout', 'wfront', 'wframe', 'island', 'cabinet', 'floor', 'wall', 'ww', 'wd'] };
+const ALL_KEYS = [...new Set([...KEYS.kitchen, ...KEYS.wardrobe])];
+const state = { design: resolveDesign(Object.fromEntries(ALL_KEYS.filter((k) => params.has(k)).map((k) => [k, params.get(k)]))), snapshot: '', sending: false };
+const last = {}; // last design of each type, restored when switching back
+const designUrl = (d) => `${location.origin}/design?${new URLSearchParams(KEYS[d.type].map((k) => [k, d[k]]))}`;
 let studio = null;
 
 for (const n of $$('#respTime, [data-resp]')) n.textContent = CONFIG.responseTime;
@@ -25,7 +28,8 @@ function chipGroup(container, items, key, render) {
   for (const [id, item] of Object.entries(items)) {
     const b = render(id, item);
     b.dataset.id = id; b.type = 'button';
-    b.addEventListener('click', () => setDesign(key === 'style' ? resolveDesign({ style: id, wa: state.design.wa, wb: state.design.wb }) : { ...state.design, [key]: id }));
+    b.addEventListener('click', () => setDesign(key === 'style' ? resolveDesign({ style: id, wa: state.design.wa, wb: state.design.wb })
+      : key === 'wstyle' ? resolveDesign({ type: 'wardrobe', wstyle: id, ww: state.design.ww, wd: state.design.wd }) : { ...state.design, [key]: id }));
     container.append(b);
   }
 }
@@ -42,24 +46,59 @@ chipGroup($('#optCounter'), COUNTERS, 'counter', (id, c) => swatch(c.nameAr, c.s
 chipGroup($('#optFloor'), FLOORS, 'floor', (id, f) => swatch(f.nameAr, f.swatch));
 chipGroup($('#optWall'), WALLS, 'wall', (id, w) => swatch(w.nameAr, w.color));
 chipGroup($('#optGlass'), GLASS, 'glass', (id, g) => el('button', { className: 'chip', textContent: g.nameAr }));
+// wardrobe options (preset cards use HighLine's own wardrobe photos)
+chipGroup($('#optWStyle'), WSTYLES, 'wstyle', (id, s) => el('button', { className: 'style-card' }, el('img', { src: s.img, alt: '', loading: 'lazy', width: 300, height: 180 }), el('span', { textContent: s.nameAr })));
+const chip = (id, o) => el('button', { className: 'chip', textContent: o.nameAr });
+chipGroup($('#optWLayout'), WLAYOUTS, 'wlayout', chip);
+chipGroup($('#optIsland'), ISLANDS, 'island', chip);
+chipGroup($('#optWFront'), WFRONTS, 'wfront', chip);
+chipGroup($('#optWFrame'), WFRAMES, 'wframe', (id, f) => swatch(f.nameAr, f.color));
 
 const GROUPS = [['#optStyle', 'style', STYLES, '#valStyle'], ['#optLayout', 'layout', LAYOUTS, '#valLayout'], ['#optCabinet', 'cabinet', CABINETS, '#valCabinet'],
-  ['#optCounter', 'counter', COUNTERS, '#valCounter'], ['#optFloor', 'floor', FLOORS, '#valFloor'], ['#optWall', 'wall', WALLS, '#valWall'], ['#optGlass', 'glass', GLASS, '#valGlass']];
+  ['#optCounter', 'counter', COUNTERS, '#valCounter'], ['#optFloor', 'floor', FLOORS, '#valFloor'], ['#optWall', 'wall', WALLS, '#valWall'], ['#optGlass', 'glass', GLASS, '#valGlass'],
+  ['#optWStyle', 'wstyle', WSTYLES, '#valWStyle'], ['#optWLayout', 'wlayout', WLAYOUTS, '#valWLayout'], ['#optIsland', 'island', ISLANDS, '#valIsland'],
+  ['#optWFront', 'wfront', WFRONTS, '#valWFront'], ['#optWFrame', 'wframe', WFRAMES, '#valWFrame']];
 function syncUI() {
   const d = state.design;
   for (const [sel, key, items, val] of GROUPS) {
     for (const b of $(sel).children) b.setAttribute('aria-pressed', String(b.dataset.id === d[key]));
-    $(val).textContent = items[d[key]].nameAr;
+    $(val).textContent = items[d[key]]?.nameAr || ''; // kitchen designs have no wardrobe fields and vice versa
   }
-  $('#studioLabel').textContent = `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
-  $('#sizeA').value = d.wa; $('#sizeB').value = d.wb; showSizes(d.wa, d.wb);
-  $('#rowB').hidden = d.layout === 'straight';
+  const w = d.type === 'wardrobe';
+  document.body.classList.toggle('type-wardrobe', w);
+  for (const b of $('#typeSeg').children) b.setAttribute('aria-pressed', String(b.dataset.type === d.type));
+  $('#panelTitle').textContent = w ? 'خصّص دولابك' : 'خصّص مطبخك';
+  $('#panelSub').textContent = w ? 'كل تغيير يظهر مباشرة في الدولاب' : 'كل تغيير يظهر مباشرة في المطبخ';
+  $('#tab2Label').textContent = w ? 'الواجهات واللون' : 'الخزائن والسطح';
+  $('#cabLabel').textContent = w ? 'لون الدولاب' : 'لون الخزائن';
+  $('#introWhat').textContent = w ? 'دولابك' : 'مطبخك';
+  $('#studioLabel').textContent = w ? `${WSTYLES[d.wstyle].nameAr} • ${WLAYOUTS[d.wlayout].nameAr}` : `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
+  if (w) { $('#sizeW1').value = d.ww; $('#sizeW2').value = d.wd; showWSizes(d.ww, d.wd); $('#rowW2').hidden = d.wlayout === 'wall'; }
+  else { $('#sizeA').value = d.wa; $('#sizeB').value = d.wb; showSizes(d.wa, d.wb); $('#rowB').hidden = d.layout === 'straight'; }
+  const tab = $('#tab-2').getAttribute('aria-selected') === 'true' ? 1 : $('#tab-1').getAttribute('aria-selected') === 'true' ? 0 : 2;
+  if (NEXT_TEXT[tab]) $('#nextTab').firstChild.textContent = NEXT_TEXT[tab]() + ' ';
   history.replaceState(null, '', designUrl(d).replace(location.origin, ''));
   $('#chosenText').textContent = describeDesign(d);
 }
 // ---------- wall lengths ----------
 const fmt = (cm) => (cm / 100).toFixed(1) + ' م';
 function showSizes(a, b) { $('#valA').textContent = fmt(a); $('#valB').textContent = fmt(b); }
+function showWSizes(a, b) { $('#valW1').textContent = fmt(a); $('#valW2').textContent = fmt(b); }
+for (const id of ['sizeW1', 'sizeW2']) {
+  $('#' + id).addEventListener('input', () => {
+    const a = +$('#sizeW1').value, b = +$('#sizeW2').value;
+    showWSizes(a, b);
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(() => setDesign({ ...state.design, ww: a, wd: b }), 220);
+  });
+}
+// kitchen <-> wardrobe: each keeps its own last design
+$('#typeSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.dataset.type === state.design.type) return;
+  last[state.design.type] = state.design;
+  setDesign(last[b.dataset.type] || resolveDesign(b.dataset.type === 'wardrobe' ? { type: 'wardrobe' } : { style: 'modern' }));
+  openTab(0);
+});
 let sizeTimer = 0;
 for (const id of ['sizeA', 'sizeB']) {
   $('#' + id).addEventListener('input', () => {
@@ -86,15 +125,16 @@ function captureSnapshot() {
 
 // ---------- tabs ----------
 const tabs = $$('.tabs [role="tab"]'), panes = $$('.pane');
-const NEXT = ['التالي: الخزائن والسطح', 'التالي: الأرضية والجدران', ''];
+const NEXT_TEXT = [() => (state.design.type === 'wardrobe' ? 'التالي: الواجهات واللون' : 'التالي: الخزائن والسطح'), () => 'التالي: الأرضية والجدران', null];
 function openTab(i) {
   tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
   panes.forEach((p, k) => { p.hidden = k !== i; p.classList.toggle('active', k === i); });
   const next = $('#nextTab');
-  next.hidden = !NEXT[i];
-  if (NEXT[i]) next.firstChild.textContent = NEXT[i] + ' ';
+  next.hidden = !NEXT_TEXT[i];
+  if (NEXT_TEXT[i]) next.firstChild.textContent = NEXT_TEXT[i]() + ' ';
   next.dataset.to = i + 1;
 }
+
 tabs.forEach((t, i) => t.addEventListener('click', () => openTab(i)));
 $('#nextTab').addEventListener('click', (e) => openTab(+e.currentTarget.dataset.to));
 openTab(0);
@@ -153,7 +193,7 @@ async function init3D() {
   studio.setDesign(state.design);
   await studio.ready;
   if (!studio.introRunning) return endIntroUI(); // reduced motion: no intro
-  $('#introLine').textContent = 'شاهد مطبخك يتشكّل أمامك...';
+  $('#introLine').textContent = state.design.type === 'wardrobe' ? 'شاهد دولابك يتشكّل أمامك...' : 'شاهد مطبخك يتشكّل أمامك...';
   $('#skipIntro').hidden = false;
 }
 $('#skipIntro').addEventListener('click', () => studio?.skipIntro());

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>صمّم مطبخك بالـ 3D | هاي لاين للمطابخ</title>
+  <title>صمّم مطبخك أو دولابك بالـ 3D | هاي لاين للمطابخ</title>
   <link rel="canonical" href="https://highline-kitchen.com/design">
   <meta property="og:url" content="https://highline-kitchen.com/design">
   <meta property="og:type" content="website">
@@ -53,7 +53,7 @@
         <div class="fallback" hidden><div><b>عرض الـ 3D غير مدعوم في هذا المتصفح</b><p>تقدر تختار التصميم من الخيارات وترسل طلبك عادي 👇</p></div></div>
         <div class="intro" id="intro">
           <span class="eyebrow">استوديو هاي لاين ثلاثي الأبعاد</span>
-          <h1>صمّم مطبخك <span class="red">بنفسك</span></h1>
+          <h1>صمّم <span id="introWhat">مطبخك</span> <span class="red">بنفسك</span></h1>
           <p id="introLine"><span class="spinner"></span>جاري تجهيز مطبخك...</p>
           <button class="btn btn-glass btn-sm" id="skipIntro" type="button" hidden>تخطّي المقدمة</button>
         </div>
@@ -77,19 +77,23 @@
 
       <aside class="panel" id="panel" aria-label="خيارات التصميم">
         <div class="panel-head">
-          <h2>خصّص مطبخك</h2>
-          <p class="muted">كل تغيير يظهر مباشرة في المطبخ</p>
+          <div class="type-seg" id="typeSeg" role="group" aria-label="ماذا تصمم؟">
+            <button type="button" data-type="kitchen" aria-pressed="true"><svg class="ic"><use href="/img/icons.svg#i-kitchen"/></svg>مطبخ</button>
+            <button type="button" data-type="wardrobe" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-wardrobe"/></svg>دولاب</button>
+          </div>
+          <h2 id="panelTitle">خصّص مطبخك</h2>
+          <p class="muted" id="panelSub">كل تغيير يظهر مباشرة في المطبخ</p>
         </div>
         <div class="tabs" role="tablist">
           <button role="tab" type="button" id="tab-1" aria-controls="pane-1" aria-selected="true"><svg class="ic"><use href="/img/icons.svg#i-layout"/></svg><span>النمط والشكل</span></button>
-          <button role="tab" type="button" id="tab-2" aria-controls="pane-2" aria-selected="false"><svg class="ic"><use href="/img/icons.svg#i-palette"/></svg><span>الخزائن والسطح</span></button>
+          <button role="tab" type="button" id="tab-2" aria-controls="pane-2" aria-selected="false"><svg class="ic"><use href="/img/icons.svg#i-palette"/></svg><span id="tab2Label">الخزائن والسطح</span></button>
           <button role="tab" type="button" id="tab-3" aria-controls="pane-3" aria-selected="false"><svg class="ic"><use href="/img/icons.svg#i-floor"/></svg><span>الأرضية والجدران</span></button>
         </div>
         <div class="panes">
           <div class="pane active" id="pane-1" role="tabpanel" aria-labelledby="tab-1">
-            <div class="opt-group"><h3>النمط <span class="opt-val" id="valStyle"></span></h3><div class="style-cards" id="optStyle"></div></div>
-            <div class="opt-group"><h3>شكل المطبخ <span class="opt-val" id="valLayout"></span></h3><div class="layout-cards" id="optLayout"></div></div>
-            <div class="opt-group sizes">
+            <div class="opt-group" data-for="kitchen"><h3>النمط <span class="opt-val" id="valStyle"></span></h3><div class="style-cards" id="optStyle"></div></div>
+            <div class="opt-group" data-for="kitchen"><h3>شكل المطبخ <span class="opt-val" id="valLayout"></span></h3><div class="layout-cards" id="optLayout"></div></div>
+            <div class="opt-group sizes" data-for="kitchen">
               <h3>مقاسات مطبخك <span class="opt-val">تقريبية</span></h3>
               <label class="size" for="sizeA"><span>طول الجدار الأساسي <small>(جدار المغسلة والشباك)</small></span><b id="valA"></b></label>
               <input type="range" id="sizeA" min="240" max="540" step="10">
@@ -99,11 +103,26 @@
               </div>
               <p class="hint-note">حرّك المؤشر ويتعدّل المطبخ على مقاسك. فريقنا يقيس بدقة في زيارة القياس.</p>
             </div>
+            <div class="opt-group" data-for="wardrobe"><h3>نوع الدولاب <span class="opt-val" id="valWStyle"></span></h3><div class="style-cards" id="optWStyle"></div></div>
+            <div class="opt-group" data-for="wardrobe"><h3>الشكل <span class="opt-val" id="valWLayout"></span></h3><div class="chips" id="optWLayout"></div></div>
+            <div class="opt-group" data-for="wardrobe"><h3>جزيرة في الوسط <span class="opt-val" id="valIsland"></span></h3><div class="chips" id="optIsland"></div></div>
+            <div class="opt-group sizes" data-for="wardrobe">
+              <h3>مقاسات الغرفة <span class="opt-val">تقريبية</span></h3>
+              <label class="size" for="sizeW1"><span>طول الجدار الأساسي</span><b id="valW1"></b></label>
+              <input type="range" id="sizeW1" min="180" max="520" step="10">
+              <div id="rowW2">
+                <label class="size" for="sizeW2"><span>طول الجدار الجانبي</span><b id="valW2"></b></label>
+                <input type="range" id="sizeW2" min="180" max="460" step="10">
+              </div>
+              <p class="hint-note">حرّك المؤشر ويتعدّل الدولاب على مقاسك. فريقنا يقيس بدقة في زيارة القياس.</p>
+            </div>
           </div>
           <div class="pane" id="pane-2" role="tabpanel" aria-labelledby="tab-2" hidden>
-            <div class="opt-group"><h3>لون الخزائن <span class="opt-val" id="valCabinet"></span></h3><div class="swatches" id="optCabinet"></div></div>
-            <div class="opt-group"><h3>سطح العمل <span class="opt-val" id="valCounter"></span></h3><div class="swatches" id="optCounter"></div></div>
-            <div class="opt-group"><h3>الخزائن العلوية <span class="opt-val" id="valGlass"></span></h3><div class="chips" id="optGlass"></div></div>
+            <div class="opt-group" data-for="wardrobe"><h3>الواجهات <span class="opt-val" id="valWFront"></span></h3><div class="chips" id="optWFront"></div></div>
+            <div class="opt-group" data-for="wardrobe"><h3>لون الإطار والمقابض <span class="opt-val" id="valWFrame"></span></h3><div class="swatches" id="optWFrame"></div></div>
+            <div class="opt-group"><h3><span id="cabLabel">لون الخزائن</span> <span class="opt-val" id="valCabinet"></span></h3><div class="swatches" id="optCabinet"></div></div>
+            <div class="opt-group" data-for="kitchen"><h3>سطح العمل <span class="opt-val" id="valCounter"></span></h3><div class="swatches" id="optCounter"></div></div>
+            <div class="opt-group" data-for="kitchen"><h3>الخزائن العلوية <span class="opt-val" id="valGlass"></span></h3><div class="chips" id="optGlass"></div></div>
           </div>
           <div class="pane" id="pane-3" role="tabpanel" aria-labelledby="tab-3" hidden>
             <div class="opt-group"><h3>الأرضية <span class="opt-val" id="valFloor"></span></h3><div class="swatches tiles" id="optFloor"></div></div>

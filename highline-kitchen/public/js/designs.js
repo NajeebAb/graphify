@@ -51,7 +51,7 @@ export const WALLS = {
 // hood: chimney | canopy | integrated ; pendant: dome | globe | lantern | linear | rattan
 // stool: modern | classic | gold | wood ; shelves: open shelves instead of one wall cabinet
 // Wall units: solid fronts, glass on the end units, or glass everywhere (lit inside, dishes on shelves)
-import { clampSize } from './3d/layout.js';
+import { clampSize, clampW } from './3d/layout.js';
 
 export const GLASS = {
   none: { nameAr: 'بدون زجاج' },
@@ -98,8 +98,23 @@ export const STYLES = {
   },
 };
 
+// ---------------- wardrobes ----------------
+export const TYPES = { kitchen: { nameAr: 'مطبخ' }, wardrobe: { nameAr: 'دولاب' } };
+// Presets match HighLine's own wardrobe lines; `kstyle` picks finish, handles and lamps.
+export const WSTYLES = {
+  glass: { nameAr: 'دولاب زجاج', img: '/img/site/projects/wardrobe-glass.webp', kstyle: 'neoclassic', defaults: { wfront: 'glass', wframe: 'gold', cabinet: 'greige', wlayout: 'l', floor: 'marble', wall: 'warm-white' } },
+  open: { nameAr: 'دولاب مفتوح', img: '/img/site/projects/wardrobe-open.webp', kstyle: 'wood', defaults: { wfront: 'open', wframe: 'black', cabinet: 'oak', wlayout: 'l', floor: 'travertine', wall: 'warm-white' } },
+  modern: { nameAr: 'دولاب مودرن', img: '/img/site/projects/wardrobe-modern.webp', kstyle: 'modern', defaults: { wfront: 'slab', wframe: 'gold', cabinet: 'cream', wlayout: 'wall', floor: 'porcelain', wall: 'linen' } },
+  dark: { nameAr: 'دولاب عصري', img: '/img/site/projects/wardrobe-dark.webp', kstyle: 'luxury', defaults: { wfront: 'glass', wframe: 'black', cabinet: 'walnut', wlayout: 'l', floor: 'nero', wall: 'greige' } },
+};
+export const WLAYOUTS = { wall: { nameAr: 'جدار واحد' }, l: { nameAr: 'غرفة ملابس L' } };
+export const WFRONTS = { glass: { nameAr: 'زجاج بإضاءة' }, open: { nameAr: 'مفتوح' }, slab: { nameAr: 'أبواب' }, sliding: { nameAr: 'سحّاب' } };
+export const WFRAMES = { gold: { nameAr: 'ذهبي', color: '#c9a55c' }, black: { nameAr: 'أسود', color: '#1d1d1d' } };
+export const ISLANDS = { yes: { nameAr: 'مع جزيرة' }, no: { nameAr: 'بدون جزيرة' } };
+
 /** Fill missing/unknown fields of a design from its style defaults. */
 export function resolveDesign(d = {}) {
+  if (d.type === 'wardrobe') return resolveWardrobe(d);
   const style = STYLES[d.style] ? d.style : 'modern';
   const def = STYLES[style].defaults;
   const out = {
@@ -113,12 +128,34 @@ export function resolveDesign(d = {}) {
   };
   out.wa = clampSize(d.wa, 'wa', out.layout); // wall lengths in cm
   out.wb = clampSize(d.wb, 'wb', out.layout);
+  out.type = 'kitchen';
   return out;
+}
+
+function resolveWardrobe(d) {
+  const wstyle = WSTYLES[d.wstyle] ? d.wstyle : 'glass', def = WSTYLES[wstyle].defaults;
+  return {
+    type: 'wardrobe', wstyle, style: WSTYLES[wstyle].kstyle,
+    wlayout: WLAYOUTS[d.wlayout] ? d.wlayout : def.wlayout,
+    wfront: WFRONTS[d.wfront] ? d.wfront : def.wfront,
+    wframe: WFRAMES[d.wframe] ? d.wframe : def.wframe,
+    island: ISLANDS[d.island] ? d.island : 'yes',
+    cabinet: CABINETS[d.cabinet] ? d.cabinet : def.cabinet,
+    floor: FLOORS[d.floor] ? d.floor : def.floor,
+    wall: WALLS[d.wall] ? d.wall : def.wall,
+    ww: clampW(d.ww, 'ww'), wd: clampW(d.wd, 'wd'),
+    // kitchen-only fields keep neutral values so shared code never sees undefined
+    layout: 'l', counter: 'quartz', glass: 'none', wa: 0, wb: 0,
+  };
 }
 
 const m = (cm) => (cm / 100).toFixed(1);
 export function describeDesign(d) {
   const r = resolveDesign(d);
+  if (r.type === 'wardrobe') {
+    const size = r.wlayout === 'wall' ? `الجدار ${m(r.ww)}م` : `الجداران ${m(r.ww)}م × ${m(r.wd)}م`;
+    return `${WSTYLES[r.wstyle].nameAr} • ${WLAYOUTS[r.wlayout].nameAr} • واجهات ${WFRONTS[r.wfront].nameAr}${r.wfront === 'glass' ? ' بإطار ' + WFRAMES[r.wframe].nameAr : ''} • لون ${CABINETS[r.cabinet].nameAr} • ${ISLANDS[r.island].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr} • ${size} (تقريبي)`;
+  }
   const size = r.layout === 'straight' ? `الجدار ${m(r.wa)}م` : `الجداران ${m(r.wa)}م × ${m(r.wb)}م`;
   return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${CABINETS[r.cabinet].nameAr} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}${r.glass === 'none' ? '' : ' • خزائن علوية ' + GLASS[r.glass].nameAr} • ${size} (تقريبي)`;
 }

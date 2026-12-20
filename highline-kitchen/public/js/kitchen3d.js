@@ -11,7 +11,8 @@ import { resolveDesign } from './designs.js';
 import { setTextureScale } from './3d/textures.js';
 import { createPalette } from './3d/kit.js';
 import { buildRun, H } from './3d/builders.js';
-import { layoutSpec } from './3d/layout.js';
+import { layoutSpec, wardrobeSpec } from './3d/layout.js';
+import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './3d/wardrobe.js';
 import { buildRoom } from './3d/room.js';
 import { pendant, linearPendant, floorPlant } from './3d/decor.js';
 
@@ -139,16 +140,20 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     // shader programs, forcing a full recompile (a multi-second freeze on laptops) on every design change.
     if (palette) retired.push(palette);
     palette = createPalette(design, { fake: true });
-    spec = withViews(layoutSpec(design));
+    const isWardrobe = design.type === 'wardrobe';
+    spec = withViews(isWardrobe ? wardrobeSpec(design) : layoutSpec(design));
     kitchen = new THREE.Group();
-    kitchen.add(buildRoom(palette, { windowX: spec.windowX, artZ: spec.artZ ?? 4.1 }));
+    kitchen.add(buildRoom(palette, { windowX: spec.windowX, artZ: 'artZ' in spec ? spec.artZ : 4.1 }));
     const stripSlots = [];
     for (const run of spec.runs) {
-      const { group, strips: runStrips } = buildRun(run, palette);
+      const res = isWardrobe ? buildWardrobeRun(run, palette, design) : buildRun(run, palette), group = res.group;
       group.position.set(...run.pos); group.rotation.y = run.rotY; group.userData.run = true; group.updateMatrixWorld(true);
       kitchen.add(group);
-      for (const [a, b] of runStrips) stripSlots.push({ len: b - a, pos: group.localToWorld(new THREE.Vector3((a + b) / 2, H.wallBottom - 0.014, 0.3)), q: group.quaternion.clone().multiply(down) });
+      const sy = res.stripY ?? H.wallBottom - 0.014, sz = res.stripZ ?? 0.3;
+      for (const [a, b] of res.strips) stripSlots.push({ len: b - a, pos: group.localToWorld(new THREE.Vector3((a + b) / 2, sy, sz)), q: group.quaternion.clone().multiply(down) });
     }
+    if (isWardrobe && spec.island) { const isl = buildWardrobeIsland(palette, spec.island); isl.userData.run = true; kitchen.add(isl); }
+    if (isWardrobe && spec.mirror) { const mir = buildMirror(palette, spec.mirror.z); mir.userData.run = true; kitchen.add(mir); }
     // under-cabinet area lights on the longest strips
     stripSlots.sort((p, q) => q.len - p.len);
     strips.forEach((l, i) => {
@@ -169,13 +174,14 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     }
     if (spec.plant) floorPlant(kitchen, palette, spec.plant[0], spec.plant[1]);
     // sun: behind the back wall, aimed through the window, slightly from the right so the patch falls into view
-    const wc = new THREE.Vector3(spec.windowX, (H.sill + H.winTop) / 2, 0);
+    const wc = new THREE.Vector3(spec.windowX ?? 2.8, (H.sill + H.winTop) / 2, 0); // no window: the wall blocks the sun
     sun.position.set(wc.x - 1.4, 3.2, -2.4); sun.target.position.copy(wc); sun.target.updateMatrixWorld();
     scene.add(kitchen);
     applyMood(); renderer.shadowMap.needsUpdate = true;
     if (reframe) setView('overview', false);
-    const relayout = reframe && current && !introPending && previousLayout && previousLayout !== design.layout;
-    previousLayout = design.layout;
+    const plan = isWardrobe ? 'w-' + design.wlayout : design.layout;
+    const relayout = reframe && current && !introPending && previousLayout && previousLayout !== plan;
+    previousLayout = plan;
     // Compile shaders in the background (KHR_parallel_shader_compile) instead of freezing the page on first draw.
     const token = ++buildToken; compiling = true;
     const settle = new Promise((r) => setTimeout(r, 5000)); // never wait forever: after 5 s just draw
@@ -347,7 +353,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     setDesign(d) {
       endIntro(); finishAssembly();
       const next = resolveDesign(d);
-      const reframe = !current || current.layout !== next.layout || current.wa !== next.wa || current.wb !== next.wb;
+      const reframe = !current || ['type', 'layout', 'wa', 'wb', 'wlayout', 'ww', 'wd'].some((k) => current[k] !== next[k]);
       current = next; build(current, reframe);
       return current;
     },
