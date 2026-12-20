@@ -3,258 +3,346 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>هايلاين كتشن | صمّم مطبخك بالـ 3D</title>
-  <meta name="description" content="هايلاين كتشن — اختر تصميم مطبخك بتقنية ثلاثية الأبعاد، خصّص الألوان والرخام، وأرسل طلبك ليتواصل معك فريقنا لقياس المطبخ.">
-  <meta name="theme-color" content="#141414">
-  <meta property="og:title" content="هايلاين كتشن | صمّم مطبخك بالـ 3D">
-  <meta property="og:description" content="اختر تصميم مطبخك بالـ 3D وأرسل طلبك — نجيك ونقيس.">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>هاي لاين للمطابخ | تصميم وتصنيع وتركيب المطابخ والدواليب في جدة</title>
+  <meta name="description" content="هاي لاين للمطابخ — خبرة أكثر من 25 عاماً في تصميم وتصنيع وتركيب المطابخ والدواليب في جدة. صمّم مطبخك بنفسك بالـ 3D مجاناً، بخامات من إيطاليا وألمانيا وإسبانيا.">
+  <meta name="theme-color" content="#0f1011">
+  <meta property="og:title" content="هاي لاين للمطابخ | صمّم مطبخك بالـ 3D">
+  <meta property="og:description" content="تصميم وتصنيع وتركيب المطابخ والدواليب في جدة — خبرة +25 عاماً.">
+  <meta property="og:image" content="/img/site/hero-1.webp">
+  <link rel="icon" href="/img/site/icon-32.png" sizes="32x32">
+  <link rel="icon" href="/img/site/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/img/site/icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="/img/site/hero-1.webp" media="(min-width: 701px)">
+  <link rel="preload" as="image" href="/img/site/hero-1-m.webp" media="(max-width: 700px)">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/home.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="wrap topbar-in">
-      <a href="#top" class="logo" aria-label="هايلاين كتشن">
-        <span class="logo-mark">H</span>
-        <span class="logo-text"><b>هايلاين كتشن</b><small>HIGHLINE KITCHEN</small></span>
+  <header class="site-header" id="header">
+    <div class="wrap header-in">
+      <a href="/" class="brand" aria-label="هاي لاين للمطابخ">
+        <img src="/img/site/logo-mark.png" alt="" width="44" height="45">
+        <span class="brand-text"><b>هاي لاين للمطابخ</b><small><i>H</i>igh<i>L</i>ine <i>K</i>itchen</small></span>
       </a>
-      <nav class="nav" id="nav">
-        <a href="#designs">التصاميم</a>
-        <a href="#studio">صمّم مطبخك</a>
-        <a href="#how">كيف نعمل</a>
-        <a href="#order">اطلب زيارة</a>
+      <nav class="nav" id="nav" aria-label="القائمة الرئيسية">
+        <a href="#top">الرئيسية</a>
+        <a href="#about">من نحن</a>
+        <a href="#services">خدماتنا</a>
+        <a href="#projects">أعمالنا</a>
+        <a href="#process">كيف نعمل</a>
+        <a href="#contact">تواصل معنا</a>
       </nav>
-      <a href="#order" class="btn btn-gold btn-sm">اطلب زيارة قياس</a>
-      <button class="burger" id="burger" aria-label="القائمة"><span></span><span></span><span></span></button>
+      <div class="header-actions">
+        <a class="header-phone" data-tel="0"><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg><span data-phone="0"></span></a>
+        <a href="/design" class="btn btn-red btn-sm"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>صمّم مطبخك 3D</a>
+      </div>
+      <button class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
     </div>
   </header>
 
   <main id="top">
     <!-- HERO -->
-    <section class="hero">
-      <div class="hero-3d">
-        <canvas id="heroCanvas" aria-label="مطبخ ثلاثي الأبعاد"></canvas>
-        <div class="fallback" hidden>عرض الـ 3D غير مدعوم في هذا المتصفح — بس تقدر تختار التصميم وترسل طلبك عادي 👇</div>
-        <span class="hint-3d">↻ اسحب لتدوير المطبخ</span>
+    <section class="hero" aria-label="هاي لاين للمطابخ">
+      <div class="hero-slides" id="heroSlides">
+        <picture class="slide active"><source media="(max-width: 700px)" srcset="/img/site/hero-1-m.webp"><img src="/img/site/hero-1.webp" alt="مطبخ فاخر داكن بجزيرة وإضاءة مخفية" fetchpriority="high"></picture>
+        <picture class="slide"><source media="(max-width: 700px)" srcset="/img/site/hero-2-m.webp"><img src="/img/site/hero-2.webp" alt="مطبخ بلمسات خشبية وجزيرة" loading="lazy"></picture>
+        <picture class="slide"><source media="(max-width: 700px)" srcset="/img/site/hero-3-m.webp"><img src="/img/site/hero-3.webp" alt="مطبخ عصري فاتح بجزيرة رخام" loading="lazy"></picture>
       </div>
-      <div class="wrap hero-copy">
-        <span class="eyebrow">مطابخ حديثة • تصميم ثلاثي الأبعاد</span>
-        <h1>شوف مطبخك <em class="nw">بالـ 3D</em><br>قبل لا يتنفّذ</h1>
-        <p>اختر التصميم اللي يعجبك، غيّر الألوان والرخام وشكل المطبخ بلمسة، وأرسل طلبك — فريقنا يتواصل معك ويجيك لقياس المطبخ.</p>
-        <div class="hero-cta">
-          <a href="#studio" class="btn btn-gold">ابدأ تصميم مطبخك</a>
-          <a href="#designs" class="btn btn-ghost">تصفّح التصاميم</a>
-        </div>
-        <ul class="hero-points">
-          <li><b>6</b> أنماط تصميم</li>
-          <li><b>3D</b> عرض تفاعلي</li>
-          <li><b>📏</b> قياس في موقعك</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- DESIGNS -->
-    <section id="designs" class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">مجموعتنا</span>
-          <h2>اختر النمط اللي يشبهك</h2>
-          <p>كل تصميم تقدر تخصصه بالكامل في استوديو التصميم.</p>
-        </div>
-        <div class="designs-grid" id="designsGrid"></div>
-      </div>
-    </section>
-
-    <!-- STUDIO -->
-    <section id="studio" class="section studio-section">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">استوديو التصميم</span>
-          <h2>صمّم مطبخك بنفسك</h2>
-          <p>غيّر الخزائن والرخام والأرضية والجدران، وشوف مطبخك بإضاءة النهار أو المساء. لف المطبخ بإصبعك أو الماوس وقرّب للتفاصيل.</p>
-        </div>
-        <div class="studio">
-          <div class="studio-view" id="studioView">
-            <canvas id="studioCanvas" aria-label="استوديو تصميم المطبخ"></canvas>
-            <div class="fallback" hidden>عرض الـ 3D غير مدعوم في هذا المتصفح</div>
-            <div class="loading" id="studioLoading"><span class="spinner"></span>جاري تجهيز المطبخ...</div>
-            <div class="studio-tools tools-3d">
-              <span class="studio-label" id="studioLabel"></span>
-              <div class="tool-row">
-                <div class="seg" id="moodSeg" role="group" aria-label="الإضاءة">
-                  <button type="button" data-mood="day" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>نهاري</button>
-                  <button type="button" data-mood="evening" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>مسائي</button>
-                </div>
-                <button class="icon-btn" id="fullBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-              </div>
-            </div>
-            <div class="seg seg-views tools-3d" id="viewSeg" role="group" aria-label="زاوية العرض">
-              <button type="button" data-view="overview" aria-pressed="true">منظر عام</button>
-              <button type="button" data-view="close" aria-pressed="false">قريب</button>
-              <button type="button" data-view="top" aria-pressed="false">من فوق</button>
-            </div>
+      <div class="hero-shade"></div>
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <span class="eyebrow hero-eyebrow">تصميم • تصنيع • تركيب — المطابخ والدواليب في جدة</span>
+          <div class="hero-texts" id="heroTexts">
+            <div class="hero-text active"><h1>نصمم مطابخ <span class="red">تصنع فرقاً</span> في منزلك</h1><p>تصميمات عصرية تجمع بين الجمال، العملية ودقة التفاصيل، لنصنع لك مطبخاً يناسب أسلوب حياتك ويعكس ذوقك.</p></div>
+            <div class="hero-text"><h2 class="h1">تفاصيل <span class="red">مصممة خصيصاً</span> لك</h2><p>نبدأ من مساحتك واحتياجاتك، ونختار معك الخامات والألوان والتقسيمات لنصل إلى تصميم متكامل يجمع الراحة والأناقة.</p></div>
+            <div class="hero-text"><h2 class="h1">جودة تبدأ من التصميم <span class="red">وتكتمل بالتنفيذ</span></h2><p>نهتم بكل مرحلة من القياسات والتصميم وحتى التصنيع والتركيب، بمعايير دقيقة وخامات مختارة لتدوم أناقة مطبخك لسنوات.</p></div>
           </div>
-          <aside class="studio-panel">
-            <div class="opt-group">
-              <h3>النمط</h3>
-              <div class="chips" id="optStyle"></div>
-            </div>
-            <div class="opt-group">
-              <h3>شكل المطبخ</h3>
-              <div class="chips" id="optLayout"></div>
-            </div>
-            <div class="opt-group">
-              <h3>لون الخزائن <span class="opt-val" id="valCabinet"></span></h3>
-              <div class="swatches" id="optCabinet"></div>
-            </div>
-            <div class="opt-group">
-              <h3>سطح العمل <span class="opt-val" id="valCounter"></span></h3>
-              <div class="swatches" id="optCounter"></div>
-            </div>
-            <div class="opt-group">
-              <h3>الأرضية <span class="opt-val" id="valFloor"></span></h3>
-              <div class="swatches tiles" id="optFloor"></div>
-            </div>
-            <div class="opt-group">
-              <h3>لون الجدران <span class="opt-val" id="valWall"></span></h3>
-              <div class="swatches" id="optWall"></div>
-            </div>
-            <div class="panel-cta">
-              <button class="btn btn-gold btn-block" id="useDesign" type="button">أعجبني — اطلب هذا التصميم ←</button>
-              <p class="small-note">ما فيه أي التزام: الطلب يعني إن فريقنا يتواصل معك لتحديد موعد القياس.</p>
-            </div>
-          </aside>
+          <div class="hero-cta">
+            <a href="/design" class="btn btn-red btn-lg"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>صمّم مطبخك بالـ 3D</a>
+            <a class="btn btn-glass btn-lg" data-wa="السلام عليكم، أبغى استشارة وتصميم مطبخ من هاي لاين للمطابخ"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>اطلب استشارة وتصميم</a>
+          </div>
+        </div>
+        <div class="hero-nav" aria-label="الشرائح">
+          <span class="hero-count"><b id="slideNum">01</b> / 03</span>
+          <div class="hero-dots" id="heroDots">
+            <button aria-label="الشريحة 1" class="active"><i></i></button><button aria-label="الشريحة 2"><i></i></button><button aria-label="الشريحة 3"><i></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="wrap trust" data-stagger>
+        <div class="trust-item" data-reveal><svg class="ic"><use href="/img/icons.svg#i-award"/></svg><div><b>+<span data-count="25">25</span></b><small>عاماً من الخبرة في التصميم والتنفيذ</small></div></div>
+        <div class="trust-item" data-reveal><svg class="ic"><use href="/img/icons.svg#i-shield"/></svg><div><b>حتى 25 سنة</b><small>ضمان على خامات وإكسسوارات مختارة</small></div></div>
+        <div class="trust-item" data-reveal><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg><div><b>مجاناً</b><small>صمّم مطبخك بالـ 3D قبل التنفيذ</small></div></div>
+        <div class="trust-item" data-reveal><svg class="ic"><use href="/img/icons.svg#i-globe"/></svg><div><b>خامات أوروبية</b><small>من إيطاليا وألمانيا وإسبانيا</small></div></div>
+      </div>
+    </section>
+
+    <!-- 3D STUDIO PROMO -->
+    <section class="section dark studio-promo" id="studio">
+      <div class="glow-orb"></div>
+      <div class="wrap promo-grid">
+        <div class="promo-copy" data-reveal>
+          <span class="badge-new"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg>خدمة جديدة</span>
+          <h2>صمّم مطبخك بنفسك <span class="red">بالـ 3D</span></h2>
+          <p class="muted">شوف مطبخك قبل لا يتنفّذ: اختر النمط وشكل المطبخ، غيّر ألوان الخزائن والرخام والأرضية والجدران، وشاهده بإضاءة النهار أو المساء — ثم أرسل تصميمك لفريقنا ليتواصل معك ويحدد موعد القياس.</p>
+          <ul class="promo-points">
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>6 أنماط تصميم و4 أشكال للمطبخ</li>
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>28 خياراً للألوان والخامات والأرضيات</li>
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>إضاءة نهارية ومسائية واقعية بالظلال</li>
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>يوصل تصميمك لفريقنا مع طلبك تلقائياً</li>
+          </ul>
+          <div class="promo-cta">
+            <a href="/design" class="btn btn-red btn-lg"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>ابدأ التصميم الآن</a>
+            <span class="muted small">مجاناً وبدون تسجيل</span>
+          </div>
+        </div>
+        <div class="promo-visual" data-reveal="zoom">
+          <div class="device">
+            <img src="/img/hero.jpg" alt="معاينة استوديو التصميم ثلاثي الأبعاد" loading="lazy" width="1100" height="1010">
+            <span class="device-chip chip-a"><svg class="ic"><use href="/img/icons.svg#i-moon"/></svg>وضع مسائي</span>
+            <span class="device-chip chip-b"><svg class="ic"><use href="/img/icons.svg#i-palette"/></svg>28 خيار</span>
+          </div>
+          <div class="style-strip" id="styleStrip"></div>
         </div>
       </div>
     </section>
 
-    <!-- HOW -->
-    <section id="how" class="section how">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">خطوات بسيطة</span>
-          <h2>من الفكرة إلى مطبخ جاهز</h2>
+    <!-- ABOUT -->
+    <section class="section about" id="about">
+      <div class="wrap about-grid">
+        <div class="about-visual" data-reveal="right">
+          <img class="about-main" src="/img/site/hero-2.webp" alt="مطبخ من تصميم هاي لاين" loading="lazy">
+          <img class="about-sub" src="/img/site/projects/kitchen-3-s.webp" alt="" loading="lazy">
+          <div class="exp-badge"><b>+<span data-count="25">25</span></b><span>عاماً من<br>الخبرة</span></div>
         </div>
-        <ol class="steps">
-          <li><span>1</span><h3>اختر تصميمك</h3><p>تصفّح الأنماط وخصّص الألوان والرخام بالـ 3D.</p></li>
-          <li><span>2</span><h3>أرسل طلبك</h3><p>تعبّي بياناتك في دقيقة، والتصميم ينرسل مع الطلب تلقائياً.</p></li>
-          <li><span>3</span><h3>نتواصل ونقيس</h3><p>موظفنا يتصل فيك ويحدد موعد زيارة لقياس مساحة المطبخ بدقة.</p></li>
-          <li><span>4</span><h3>نصنّع ونركّب</h3><p>نعتمد التصميم النهائي معك، ونصنّع ونركّب مطبخك.</p></li>
+        <div class="about-copy" data-reveal="left">
+          <span class="eyebrow">من نحن</span>
+          <h2>نصنع مطابخ تليق <span class="red">بتفاصيل حياتك</span></h2>
+          <p>في هاي لاين للمطابخ نؤمن أن المطبخ ليس مجرد مساحة للاستخدام اليومي، بل جزء أساسي من جمال المنزل وراحته. لذلك نقدم حلولاً متكاملة في تصميم وتصنيع وتركيب المطابخ والدواليب تجمع بين التصميم الأنيق، الاستغلال الذكي للمساحات، وجودة الخامات والتنفيذ.</p>
+          <p class="muted">نبدأ بفهم احتياجاتك ومساحتك وذوقك، ثم نحوّل الأفكار إلى تصميم مدروس، مع خيارات متنوعة من الخامات والألوان والإكسسوارات، وصولاً إلى التصنيع والتركيب باهتمام دقيق بكل تفصيلة.</p>
+          <ul class="ticks">
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>تصميم مخصص لمساحتك</li>
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>جودة عالية وضمان طويل الأمد</li>
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>مطابخ • دواليب ملابس • وحدات تخزين</li>
+            <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>تصميم وتنفيذ بأعلى المعايير</li>
+          </ul>
+          <div class="row-cta">
+            <a href="#services" class="btn btn-dark">تعرّف على خدماتنا</a>
+            <a href="#contact" class="link-arrow">تواصل معنا<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERVICES -->
+    <section class="section services" id="services">
+      <div class="wrap">
+        <div class="section-head center" data-reveal>
+          <span class="eyebrow">خدماتنا ومنتجاتنا</span>
+          <h2>حلول متكاملة لمساحات أكثر أناقة</h2>
+          <p>كل مساحة لها احتياج مختلف… ونحن نصمم الحل المناسب لها.</p>
+        </div>
+        <div class="svc-grid" data-stagger>
+          <article class="svc" data-reveal><span class="svc-ic"><svg class="ic"><use href="/img/icons.svg#i-kitchen"/></svg></span><h3>مطابخ الألمنيوم</h3><p>تصاميم عصرية وعملية بخامات عالية الجودة، تجمع بين المتانة وسهولة الاستخدام والأناقة، وتُنفذ وفق مقاسات ومساحة مطبخك.</p><a class="link-arrow" data-wa="السلام عليكم، أبغى استشارة عن مطابخ الألمنيوم">اطلب استشارة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></article>
+          <article class="svc" data-reveal><span class="svc-ic"><svg class="ic"><use href="/img/icons.svg#i-wood"/></svg></span><h3>المطابخ الخشبية</h3><p>دفء الخشب مع جمال التصميم الحديث والكلاسيكي، بخيارات متعددة من الألوان والتشطيبات لإضفاء طابع مميز على مطبخك.</p><a class="link-arrow" data-wa="السلام عليكم، أبغى استشارة عن المطابخ الخشبية">اطلب استشارة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></article>
+          <article class="svc" data-reveal><span class="svc-ic"><svg class="ic"><use href="/img/icons.svg#i-wardrobe"/></svg></span><h3>الدواليب والخزائن</h3><p>حلول ذكية لتنظيم المساحات بتصاميم مخصصة لغرف الملابس والخزائن، تجمع بين سعة التخزين والأناقة وسهولة الاستخدام.</p><a class="link-arrow" data-wa="السلام عليكم، أبغى استشارة عن الدواليب والخزائن">اطلب استشارة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></article>
+          <article class="svc" data-reveal><span class="svc-ic"><svg class="ic"><use href="/img/icons.svg#i-marble"/></svg></span><h3>الرخام وأسطح المطابخ</h3><p>خيارات مختارة من الأسطح والرخام بتشطيبات أنيقة تتكامل مع تصميم المطبخ وتوفر الجمال والمتانة للاستخدام اليومي.</p><a class="link-arrow" data-wa="السلام عليكم، أبغى استشارة عن الرخام وأسطح المطابخ">اطلب استشارة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></article>
+          <article class="svc" data-reveal><span class="svc-ic"><svg class="ic"><use href="/img/icons.svg#i-drawer"/></svg></span><h3>إكسسوارات المطابخ والدواليب</h3><p>تفاصيل عملية تضيف فرقاً حقيقياً، من حلول التخزين والتنظيم إلى الإكسسوارات الداخلية التي تساعد على الاستفادة المثالية من كل مساحة.</p><a class="link-arrow" data-wa="السلام عليكم، أبغى استشارة عن إكسسوارات المطابخ والدواليب">اطلب استشارة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></article>
+          <article class="svc" data-reveal><span class="svc-ic"><svg class="ic"><use href="/img/icons.svg#i-plug"/></svg></span><h3>الأجهزة الكهربائية</h3><p>حلول متكاملة لاختيار وتنسيق الأجهزة الكهربائية بما يتناسب مع تصميم المطبخ وتجهيزاته، للحصول على مظهر متناسق وتجربة استخدام أفضل.</p><a class="link-arrow" data-wa="السلام عليكم، أبغى استشارة عن الأجهزة الكهربائية للمطبخ">اطلب استشارة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHY US -->
+    <section class="section dark why" id="why">
+      <img class="why-bg" src="/img/site/hero-1.webp" alt="" loading="lazy">
+      <div class="wrap why-grid">
+        <div class="why-copy" data-reveal>
+          <span class="eyebrow">ما الذي يميزنا في هاي لاين؟</span>
+          <h2>تميّز يبدأ <span class="red">من الخامة</span></h2>
+          <p class="muted">ما يميزنا هو التميز الفريد في منتجاتنا. مطابخنا المصنوعة من الألمنيوم مصممة بعناية في السعودية مع الالتزام بالمعايير الأوروبية، بينما تتميز خياراتنا الخشبية بمواد عالية الجودة مصدرها إيطاليا وألمانيا وإسبانيا.</p>
+        </div>
+        <div class="pillars" data-stagger>
+          <div class="pillar" data-reveal><span class="pillar-n">01</span><h3>ألمنيوم بمعايير أوروبية</h3><p>مطابخ ألمنيوم مصممة بعناية في السعودية مع الالتزام بالمعايير الأوروبية.</p></div>
+          <div class="pillar" data-reveal><span class="pillar-n">02</span><h3>أخشاب من أوروبا</h3><p>خيارات خشبية بمواد عالية الجودة مصدرها إيطاليا وألمانيا وإسبانيا.</p></div>
+          <div class="pillar" data-reveal><span class="pillar-n">03</span><h3>شركاء عالميون</h3><p>إكسسوارات وأسطح وأجهزة من علامات موثوقة مثل Blum وELBA وTop Stone.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROCESS -->
+    <section class="section process" id="process">
+      <div class="wrap">
+        <div class="section-head center" data-reveal>
+          <span class="eyebrow">كيف نعمل</span>
+          <h2>من الفكرة إلى مطبخ جاهز</h2>
+          <p>نضمن لك أقصى درجات الرضا طوال العملية: نصائح فردية، وتصاميم مصممة خصيصاً، وتصنيع دقيق، وتركيب احترافي.</p>
+        </div>
+        <ol class="steps" data-stagger>
+          <li data-reveal><span class="step-n">01</span><span class="step-ic"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg></span><h3>صمّم مطبخك بالـ 3D</h3><p>ابدأ من موقعنا: اختر النمط والألوان والخامات وأرسل تصميمك لفريقنا (اختياري).</p></li>
+          <li data-reveal><span class="step-n">02</span><span class="step-ic"><svg class="ic"><use href="/img/icons.svg#i-ruler"/></svg></span><h3>الاستشارة والتصميم</h3><p>نبدأ باستشارة شخصية لفهم احتياجاتك وتفضيلاتك، ثم يُعد مصممونا خطة مخصصة تناسب مواصفاتك.</p></li>
+          <li data-reveal><span class="step-n">03</span><span class="step-ic"><svg class="ic"><use href="/img/icons.svg#i-shield"/></svg></span><h3>التصنيع ومراقبة الجودة</h3><p>بعد الموافقة على التصميم نبدأ التصنيع بمواد عالية الجودة، مع مراقبة صارمة تضمن مطابقة كل قطعة لمعاييرنا.</p></li>
+          <li data-reveal><span class="step-n">04</span><span class="step-ic"><svg class="ic"><use href="/img/icons.svg#i-award"/></svg></span><h3>التركيب والمتابعة</h3><p>فريق تركيب محترف يضمن تركيباً سلساً لمطبخك أو خزانتك، ونتابع معك لضمان رضاك الكامل والدعم المستمر.</p></li>
         </ol>
       </div>
     </section>
 
-    <!-- ORDER -->
-    <section id="order" class="section order-section">
-      <div class="wrap order">
-        <div class="order-summary">
-          <span class="eyebrow">طلبك</span>
-          <h2>اطلب زيارة قياس</h2>
-          <p>عبّي البيانات، وفريقنا يتواصل معك <b id="respTime"></b>.</p>
-          <div class="chosen">
-            <img id="chosenImg" alt="التصميم المختار" hidden>
-            <div class="chosen-ph" id="chosenPh">التصميم المختار يظهر هنا</div>
-            <div class="chosen-meta">
-              <small>التصميم المختار</small>
-              <b id="chosenText">—</b>
-              <a href="#studio" class="link">تعديل التصميم</a>
-            </div>
+    <!-- PROJECTS -->
+    <section class="section projects" id="projects">
+      <div class="wrap">
+        <div class="section-head split" data-reveal>
+          <div>
+            <span class="eyebrow">من أعمالنا</span>
+            <h2>نماذج من تصاميم هاي لاين</h2>
           </div>
-          <a class="visit" id="visitCard" target="_blank" rel="noopener">
-            <span class="visit-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg></span>
-            <span><b>تفضّل بزيارة معرضنا</b><small>شوف الخامات والألوان على الطبيعة — افتح الموقع في الخرائط</small></span>
-            <span class="visit-go">←</span>
-          </a>
+          <a href="/design" class="link-arrow">صمّم مطبخاً مثلها بالـ 3D<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a>
         </div>
+        <div class="gallery" id="gallery" data-stagger>
+          <figure class="g-item g-big" data-reveal data-full="/img/site/projects/kitchen-1.webp"><img src="/img/site/projects/kitchen-1-s.webp" alt="مطبخ أخضر زيتي مع لمسات خشبية" loading="lazy"><figcaption>مطبخ أخضر زيتي مع لمسات خشبية</figcaption></figure>
+          <figure class="g-item" data-reveal data-full="/img/site/projects/kitchen-2.webp"><img src="/img/site/projects/kitchen-2-s.webp" alt="مطبخ أزرق هادئ مع بار جلوس" loading="lazy"><figcaption>مطبخ أزرق هادئ مع بار جلوس</figcaption></figure>
+          <figure class="g-item" data-reveal data-full="/img/site/projects/wardrobe-1.webp"><img src="/img/site/projects/wardrobe-1-s.webp" alt="غرفة ملابس مفتوحة بإضاءة مخفية" loading="lazy"><figcaption>غرفة ملابس مفتوحة بإضاءة مخفية</figcaption></figure>
+          <figure class="g-item" data-reveal data-full="/img/site/projects/kitchen-3.webp"><img src="/img/site/projects/kitchen-3-s.webp" alt="مطبخ أبيض وخشبي بتصميم U" loading="lazy"><figcaption>مطبخ أبيض وخشبي بتصميم U</figcaption></figure>
+          <figure class="g-item" data-reveal data-full="/img/site/projects/kitchen-4.webp"><img src="/img/site/projects/kitchen-4-s.webp" alt="وحدة أجهزة مدمجة مع ركن جلوس" loading="lazy"><figcaption>وحدة أجهزة مدمجة مع ركن جلوس</figcaption></figure>
+          <figure class="g-item" data-reveal data-full="/img/site/projects/kitchen-5.webp"><img src="/img/site/projects/kitchen-5-s.webp" alt="مطبخ أبيض بتصميم L" loading="lazy"><figcaption>مطبخ أبيض بتصميم L</figcaption></figure>
+        </div>
+      </div>
+    </section>
 
-        <form id="orderForm" class="form" novalidate>
-          <p class="hp" aria-hidden="true"><label>لا تعبّي هذا الحقل <input name="website" tabindex="-1" autocomplete="off"></label></p>
-          <div class="field">
-            <label for="f-name">الاسم الكامل *</label>
-            <input id="f-name" name="name" required maxlength="80" autocomplete="name" placeholder="مثال: محمد العتيبي">
-            <small class="err" data-for="name">اكتب اسمك (حرفين على الأقل)</small>
+    <!-- PARTNERS + WARRANTY -->
+    <section class="section warranty-sec">
+      <div class="wrap">
+        <div class="partners" data-reveal>
+          <div class="partners-head"><span class="eyebrow">شركاؤنا</span><p class="muted">نعمل مع علامات عالمية موثوقة</p></div>
+          <div class="partner-logos">
+            <img src="/img/site/partners/blum.png" alt="Blum" loading="lazy" width="150" height="150">
+            <img src="/img/site/partners/elba.png" alt="ELBA" loading="lazy" width="150" height="150">
+            <img src="/img/site/partners/topstone.png" alt="Top Stone Solid Surface" loading="lazy" width="150" height="150">
+            <img src="/img/site/partners/kitchennet.png" alt="KitchenNet" loading="lazy" width="150" height="150">
           </div>
-          <div class="field">
-            <label for="f-phone">رقم الجوال *</label>
-            <input id="f-phone" name="phone" required inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr">
-            <small class="err" data-for="phone">اكتب رقم جوال سعودي صحيح يبدأ بـ 05</small>
+        </div>
+        <div class="warranty" data-reveal>
+          <div class="warranty-num"><b>25</b><span>سنة ضمان</span><small>على خامات وإكسسوارات مختارة*</small></div>
+          <div class="warranty-copy">
+            <span class="eyebrow">الضمان وخدمة ما بعد البيع</span>
+            <h2>علاقتنا معك ما تنتهي عند التسليم</h2>
+            <ul class="ticks">
+              <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>ضمان على الهياكل والأبواب والمفصلات والسحابات وأعمال التركيب حسب عقدك</li>
+              <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>ضبط المفصلات والأبواب والأدراج وأعمال الصيانة بعد البيع</li>
+              <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>توفير قطع وإكسسوارات بديلة عند توفرها لدى المصنع</li>
+              <li><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>إرشادات العناية والاستخدام لتدوم أناقة مطبخك</li>
+            </ul>
+            <p class="fine">* تختلف مدة الضمان حسب نوع الخامة والشركة المصنعة، وتُعتمد المدة الموضحة في عرض السعر أو العقد. <a data-link="warranty" class="link-arrow">سياسة الضمان كاملة<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></p>
           </div>
-          <div class="row2">
-            <div class="field">
-              <label for="f-city">المدينة *</label>
-              <select id="f-city" name="city" required><option value="">اختر المدينة</option></select>
-              <small class="err" data-for="city">اختر المدينة</small>
-            </div>
-            <div class="field">
-              <label for="f-district">الحي</label>
-              <input id="f-district" name="district" maxlength="60" placeholder="مثال: النرجس">
-            </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta-band">
+      <div class="wrap cta-in" data-reveal>
+        <div>
+          <h2>جاهز تبدأ مطبخ أحلامك؟</h2>
+          <p>صمّم مطبخك الآن بالـ 3D مجاناً، أو تواصل معنا ونرتب لك زيارة قياس.</p>
+        </div>
+        <div class="cta-btns">
+          <a href="/design" class="btn btn-white btn-lg"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>ابدأ التصميم 3D</a>
+          <a class="btn btn-glass btn-lg" data-wa><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>واتساب</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="section contact" id="contact">
+      <div class="wrap contact-grid">
+        <div class="contact-copy" data-reveal>
+          <span class="eyebrow">تواصل معنا</span>
+          <h2>حياكم الله</h2>
+          <p class="muted">يسعدنا تواصلكم معنا عبر الأرقام والعناوين التالية، أو زيارة فرعنا الرئيسي بجدة — شارع قريش، حي السلامة.</p>
+          <div class="c-cards">
+            <a class="c-card" data-tel="0"><span class="c-ic"><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg></span><span><small>الجوال</small><b data-phone="0" dir="ltr"></b></span></a>
+            <a class="c-card" data-wa><span class="c-ic wa"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg></span><span><small>الواتساب</small><b data-phone="0" dir="ltr"></b></span></a>
+            <a class="c-card" data-mail><span class="c-ic"><svg class="ic"><use href="/img/icons.svg#i-mail"/></svg></span><span><small>البريد الإلكتروني</small><b data-email></b></span></a>
+            <a class="c-card" data-map><span class="c-ic"><svg class="ic"><use href="/img/icons.svg#i-pin"/></svg></span><span><small>فرعنا الرئيسي</small><b data-address></b></span></a>
           </div>
-          <div class="row2">
-            <div class="field">
-              <label for="f-area">مساحة المطبخ التقريبية (م²)</label>
-              <input id="f-area" name="area" inputmode="decimal" placeholder="اختياري — مثال: 12">
-              <small class="err" data-for="area">اكتب رقم بين 1 و 200، أو اتركه فاضي</small>
-            </div>
-            <div class="field">
-              <label for="f-time">أفضل وقت للتواصل</label>
-              <select id="f-time" name="contactTime"></select>
-            </div>
+          <div class="row-cta">
+            <a href="/design#order" class="btn btn-red"><svg class="ic"><use href="/img/icons.svg#i-ruler"/></svg>اطلب زيارة قياس</a>
+            <a class="btn btn-line" data-map><svg class="ic"><use href="/img/icons.svg#i-pin"/></svg>افتح في خرائط Google</a>
           </div>
-          <div class="field">
-            <label for="f-notes">ملاحظات</label>
-            <textarea id="f-notes" name="notes" rows="3" maxlength="1000" placeholder="أي تفاصيل تحب نعرفها: ميزانية تقريبية، أجهزة مدمجة، موعد مناسب للزيارة..."></textarea>
-          </div>
-          <button class="btn btn-gold btn-block btn-lg" id="submitBtn" type="submit">أرسل طلبي</button>
-          <p class="form-error" id="formError" hidden></p>
-          <p class="small-note">بإرسال الطلب أنت توافق إن فريق هايلاين كتشن يتواصل معك بخصوص طلبك.</p>
-        </form>
+        </div>
+        <div class="map-box" data-reveal="zoom">
+          <iframe id="mapFrame" title="موقع هاي لاين للمطابخ على الخريطة" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="wrap footer-in">
+    <div class="wrap footer-grid">
       <div>
-        <a href="#top" class="logo logo-light"><span class="logo-mark">H</span><span class="logo-text"><b>هايلاين كتشن</b><small>HIGHLINE KITCHEN</small></span></a>
-        <p>تصميم وتنفيذ مطابخ عصرية بلمسة فاخرة.</p>
+        <a href="/" class="brand"><img src="/img/site/logo-mark.png" alt="" width="44" height="45"><span class="brand-text"><b>هاي لاين للمطابخ</b><small><i>H</i>igh<i>L</i>ine <i>K</i>itchen</small></span></a>
+        <p class="footer-about">تصميم وتصنيع وتركيب المطابخ والدواليب في جدة — خبرة تمتد لأكثر من 25 عاماً، وخامات مختارة لتدوم أناقة مطبخك لسنوات.</p>
+        <div class="socials">
+          <a data-social="instagram" aria-label="Instagram"><svg class="ic"><use href="/img/icons.svg#i-instagram"/></svg></a>
+          <a data-social="tiktok" aria-label="TikTok"><svg class="ic"><use href="/img/icons.svg#i-tiktok"/></svg></a>
+          <a data-social="snapchat" aria-label="Snapchat"><svg class="ic"><use href="/img/icons.svg#i-snapchat"/></svg></a>
+          <a data-social="x" aria-label="X"><svg class="ic"><use href="/img/icons.svg#i-x"/></svg></a>
+          <a data-social="facebook" aria-label="Facebook"><svg class="ic"><use href="/img/icons.svg#i-facebook"/></svg></a>
+          <a data-social="linkedin" aria-label="LinkedIn"><svg class="ic"><use href="/img/icons.svg#i-linkedin"/></svg></a>
+        </div>
       </div>
-      <div class="footer-contact">
-        <a id="footWa" target="_blank" rel="noopener">واتساب</a>
-        <a id="footPhone"></a>
-        <a id="footEmail"></a>
-        <a id="footMap" target="_blank" rel="noopener">موقعنا على الخريطة</a>
+      <div>
+        <h4>روابط سريعة</h4>
+        <ul>
+          <li><a href="/design">صمّم مطبخك 3D</a></li>
+          <li><a href="#about">من نحن</a></li>
+          <li><a href="#services">خدماتنا</a></li>
+          <li><a href="#projects">أعمالنا</a></li>
+          <li><a href="/design#order">طلب عرض سعر / زيارة قياس</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>معلومات</h4>
+        <ul>
+          <li><a data-link="warranty">سياسة الضمان وما بعد البيع</a></li>
+          <li><a data-link="offers">العروض الخاصة</a></li>
+          <li><a data-link="store">المتجر الإلكتروني</a></li>
+          <li><a data-link="blog">المدونة</a></li>
+          <li><a data-link="privacy">سياسة الخصوصية</a></li>
+          <li><a data-link="terms">اتفاقية وشروط الاستخدام</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>تواصل معنا</h4>
+        <ul class="foot-contact">
+          <li><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg><span class="phones" dir="ltr" data-phones></span></li>
+          <li><svg class="ic"><use href="/img/icons.svg#i-mail"/></svg><a data-mail><span data-email></span></a></li>
+          <li><svg class="ic"><use href="/img/icons.svg#i-pin"/></svg><a data-map><span data-address></span></a></li>
+        </ul>
       </div>
     </div>
-    <div class="wrap copy">© <span id="year"></span> هايلاين كتشن. جميع الحقوق محفوظة.</div>
+    <div class="wrap copy"><span>© <span data-year></span> هاي لاين للمطابخ — HighLine Kitchen. جميع الحقوق محفوظة.</span><a href="/design" class="link-arrow">صمّم مطبخك بالـ 3D<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a></div>
   </footer>
 
-  <a class="wa-float" id="waFloat" target="_blank" rel="noopener" aria-label="تواصل واتساب">
-    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.5 6.5 0 0 0 1.3 3.4 14.8 14.8 0 0 0 5.7 5c2.1.9 2.9 1 4 .8.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.3z"/></svg>
-  </a>
+  <a class="wa-float" data-wa aria-label="تواصل عبر واتساب"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg></a>
+  <nav class="mbar" aria-label="تواصل سريع">
+    <a data-tel="0"><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg>اتصل</a>
+    <a class="m-wa" data-wa><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>واتساب</a>
+    <a class="m-3d" href="/design"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>صمّم مطبخك 3D</a>
+  </nav>
 
-  <!-- Success dialog -->
-  <dialog id="successDlg" class="dlg">
-    <div class="dlg-in">
-      <div class="dlg-icon">✓</div>
-      <h2>تم استلام طلبك!</h2>
-      <p>رقم طلبك: <b id="orderIdOut" dir="ltr"></b></p>
-      <p>فريقنا بيتواصل معك <span id="respTime2"></span> لتحديد موعد قياس المطبخ.</p>
-      <a class="btn btn-wa btn-block" id="waAfter" target="_blank" rel="noopener">تابع طلبك على واتساب</a>
-      <button class="btn btn-ghost-dark btn-block" id="closeDlg" type="button">تمام</button>
-    </div>
-  </dialog>
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" hidden>
+    <button class="lb-close" id="lbClose" aria-label="إغلاق"><svg class="ic"><use href="/img/icons.svg#i-close"/></svg></button>
+    <button class="lb-nav lb-prev" id="lbPrev" aria-label="السابق"><svg class="ic"><use href="/img/icons.svg#i-chev-r"/></svg></button>
+    <figure><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+    <button class="lb-nav lb-next" id="lbNext" aria-label="التالي"><svg class="ic"><use href="/img/icons.svg#i-chev-l"/></svg></button>
+  </div>
 
-  <!-- Netlify Forms: static copy used for email notifications (filled by JS) -->
-  <form name="order-notification" method="POST" data-netlify="true" netlify-honeypot="website" hidden>
-    <input type="hidden" name="subject" value="طلب مطبخ جديد - هايلاين كتشن">
-    <input name="orderId"><input name="name"><input name="phone"><input name="city"><input name="district">
-    <input name="area"><input name="contactTime"><input name="design"><textarea name="notes"></textarea>
-    <input name="dashboard"><input name="website">
-  </form>
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/home.js"></script>
 </body>
 </html>

@@ -25,7 +25,7 @@ const server = createServer(async (req, res) => {
     const m = url.pathname.match(/^\/api\/orders(?:\/([^/]+))?$/);
     if (m) return send(await orders(toWeb(), m[1] ? { id: decodeURIComponent(m[1]) } : {}));
     if (req.method === 'POST') { forms.push(Object.fromEntries(new URLSearchParams(body.toString()))); console.log('[form]', forms.at(-1)['form-name'], forms.at(-1).orderId); res.writeHead(200); return res.end('ok'); }
-    let p = url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname;
+    let p = url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname === '/design' ? '/design.html' : url.pathname;
     const file = normalize(join(root, p));
     if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
     const data = await readFile(file);

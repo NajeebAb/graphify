@@ -125,18 +125,24 @@ export function createPalette(design, { fake = false } = {}) {
     for (const t of [map, bump]) { t.repeat.set(size / f.period, size / f.period); t.center.set(0.5, 0.5); t.rotation = f.rotation; t.needsUpdate = true; }
     return Ph({ map, bumpMap: bump, bumpScale: f.bumpScale, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: 0.15 });
   };
-  /** Day: sunlight, lamps off. Evening: dusk outside, every light on. `real` = real area lights exist, so glow planes stay subtle. */
-  P.setMood = (mood, { real = false } = {}) => {
-    const eve = mood === 'evening';
-    P.led.emissiveIntensity = eve ? 7 : 1.4;
-    P.bulb.emissiveIntensity = eve ? 10 : 0.35;
-    P.spot.emissiveIntensity = eve ? 9 : 1.1;
-    P.opal.emissiveIntensity = eve ? 1.0 : 0.2;
-    P.glow.opacity = eve ? (real ? 0.32 : 0.8) : 0.22;
-    P.sky.map = eve ? cachedTex('sky-night', nightSkyTexture) : cachedTex('sky', skyTexture);
-    for (const m of [P.toe, P.toeGlow, P.scallop, P.pool]) m.visible = eve;
-    P.aoFade.visible = !eve;
+  /**
+   * Lighting blend. eve: 0 = day, 1 = evening (dusk outside). lamps: 0 = all lamps off, 1 = on.
+   * Day = {eve 0, lamps 1}, evening = {1, 1}, intro "dark" = {1, 0}. `real`: real area lights exist (glow planes stay subtle).
+   */
+  const mix = (a, b, t) => a + (b - a) * t;
+  P.applyLight = ({ eve = 0, lamps = 1 }, { real = false } = {}) => {
+    P.led.emissiveIntensity = mix(1.4, 7, eve) * lamps;
+    P.bulb.emissiveIntensity = mix(0.35, 10, eve) * lamps;
+    P.spot.emissiveIntensity = mix(1.1, 9, eve) * lamps;
+    P.opal.emissiveIntensity = mix(0.2, 1.0, eve) * lamps;
+    P.glow.opacity = mix(0.22, real ? 0.32 : 0.8, eve) * lamps;
+    P.sky.map = eve > 0.5 ? cachedTex('sky-night', nightSkyTexture) : cachedTex('sky', skyTexture);
+    const fx = eve * lamps; // evening-only effects
+    P.toe.emissiveIntensity = 5 * fx; P.toeGlow.opacity = 0.55 * fx; P.scallop.opacity = 0.5 * fx; P.pool.opacity = 0.22 * fx;
+    for (const m of [P.toe, P.toeGlow, P.scallop, P.pool]) m.visible = fx > 0.01;
+    P.aoFade.visible = fx < 0.5;
   };
+  P.setMood = (mood, o) => P.applyLight(mood === 'evening' ? { eve: 1, lamps: 1 } : { eve: 0, lamps: 1 }, o);
   P.dispose = () => owned.forEach((x) => x.dispose());
   return P;
 }

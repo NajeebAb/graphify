@@ -90,9 +90,14 @@ const MOODS = {
   day: { exposure: 0.95, env: 0.34, hemi: 0.22, hemiSky: '#fffaf2', hemiGround: '#a8957d', key: 1.6, sun: 6, pendant: 0, strip: 0.5, bg: '#e6e0d7', bloom: [0.12, 0.35, 1.6] },
   evening: { exposure: 1.05, env: 0.12, hemi: 0.07, hemiSky: '#6d7fa8', hemiGround: '#3a2c20', key: 0, sun: 0, pendant: 3.2, strip: 9, bg: '#1d1b19', bloom: [0.42, 0.45, 0.95] },
 };
+const STATES = { day: { eve: 0, lamps: 1 }, evening: { eve: 1, lamps: 1 }, dark: { eve: 1, lamps: 0 } };
 const STRIPS = 5, PENDANTS = 3;
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = { inOut: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2), out: (k) => 1 - Math.pow(1 - k, 3),
+  back: (k) => { const c = 1.5; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); } };
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function createKitchenViewer(canvas, { sway = false, interactive = true, quality = defaultQuality(), mood: startMood = 'day', onFrame } = {}) {
+export function createKitchenViewer(canvas, { sway = false, interactive = true, quality = defaultQuality(), mood: startMood = 'day', intro = false, onFrame, onIntroEnd } = {}) {
   const high = quality === 'high';
   setTextureScale(high ? 1 : 0.5);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !high, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -139,7 +144,9 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   const strips = high && areaLightsReady ? Array.from({ length: STRIPS }, () => { const l = new THREE.RectAreaLight('#ffd39c', 0, 0.1, 0.05); scene.add(l); return l; }) : [];
   const realStrips = strips.length > 0;
   const down = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-  let mood = MOODS[startMood] ? startMood : 'day';
+  let light = { ...(STATES[startMood] || STATES.day) }, lightTween = null, lightQueue = [];
+  const cDay = { bg: new THREE.Color(MOODS.day.bg), sky: new THREE.Color(MOODS.day.hemiSky), ground: new THREE.Color(MOODS.day.hemiGround) };
+  const cEve = { bg: new THREE.Color(MOODS.evening.bg), sky: new THREE.Color(MOODS.evening.hemiSky), ground: new THREE.Color(MOODS.evening.hemiGround) };
 
   // post-processing (ambient occlusion) on capable devices
   let composer = null;
@@ -178,7 +185,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     const stripSlots = [];
     for (const run of spec.runs) {
       const { group, strips: runStrips } = buildRun(run, palette);
-      group.position.set(...run.pos); group.rotation.y = run.rotY; group.updateMatrixWorld(true);
+      group.position.set(...run.pos); group.rotation.y = run.rotY; group.userData.run = true; group.updateMatrixWorld(true);
       kitchen.add(group);
       for (const [a, b] of runStrips) stripSlots.push({ len: b - a, pos: group.localToWorld(new THREE.Vector3((a + b) / 2, H.wallBottom - 0.014, 0.3)), q: group.quaternion.clone().multiply(down) });
     }
@@ -205,34 +212,104 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     const wc = new THREE.Vector3(spec.windowX, (H.sill + H.winTop) / 2, 0);
     sun.position.set(wc.x - 1.4, 3.2, -2.4); sun.target.position.copy(wc); sun.target.updateMatrixWorld();
     scene.add(kitchen);
-    applyMood();
+    applyMood(); renderer.shadowMap.needsUpdate = true;
     if (reframe) setView('overview', false);
+    const relayout = reframe && current && !introPending && previousLayout && previousLayout !== design.layout;
+    previousLayout = design.layout;
     // Compile shaders in the background (KHR_parallel_shader_compile) instead of freezing the page on first draw.
     const token = ++buildToken; compiling = true;
     const settle = new Promise((r) => setTimeout(r, 5000)); // never wait forever: after 5 s just draw
     Promise.race([renderer.compileAsync(scene, camera), settle])
       .catch((e) => console.warn('compileAsync', e))
-      .then(() => { if (token !== buildToken) return; compiling = false; invalidate(); markReady(); });
+      .then(() => {
+        if (token !== buildToken) return;
+        compiling = false;
+        if (introPending) { introPending = false; startIntro(); } else if (relayout && !reducedMotion()) startAssembly(1.8);
+        invalidate(); markReady();
+      });
   }
+  let previousLayout = null;
   let buildToken = 0, compiling = false, markReady;
   const ready = new Promise((r) => (markReady = r));
 
   function applyMood() {
-    const m = MOODS[mood];
-    renderer.toneMappingExposure = m.exposure; scene.environmentIntensity = m.env;
-    scene.background.set(m.bg); hemi.color.set(m.hemiSky); hemi.groundColor.set(m.hemiGround); hemi.intensity = m.hemi;
-    key.intensity = m.key; sun.intensity = m.sun;
-    for (const l of pendants) l.intensity = l.userData.on ? m.pendant : 0;
-    for (const l of strips) l.intensity = l.userData.on ? m.strip : 0;
-    if (bloom) [bloom.strength, bloom.radius, bloom.threshold] = m.bloom;
-    palette?.setMood(mood, { real: realStrips });
-    renderer.shadowMap.needsUpdate = true; invalidate();
+    const D = MOODS.day, E = MOODS.evening, e = light.eve, L = light.lamps;
+    renderer.toneMappingExposure = mix(D.exposure, E.exposure, e);
+    scene.environmentIntensity = mix(D.env, E.env, e) + (1 - L) * 0.1; // keep the room readable while lamps are off
+    scene.background.lerpColors(cDay.bg, cEve.bg, e); hemi.color.lerpColors(cDay.sky, cEve.sky, e); hemi.groundColor.lerpColors(cDay.ground, cEve.ground, e);
+    hemi.intensity = mix(D.hemi, E.hemi, e) + (1 - L) * 0.1;
+    key.intensity = mix(D.key, E.key, e); sun.intensity = mix(D.sun, E.sun, e);
+    for (const l of pendants) l.intensity = l.userData.on ? mix(D.pendant, E.pendant, e) * L : 0;
+    for (const l of strips) l.intensity = l.userData.on ? mix(D.strip, E.strip, e) * L : 0;
+    if (bloom) { bloom.strength = mix(D.bloom[0], E.bloom[0], e); bloom.radius = mix(D.bloom[1], E.bloom[1], e); bloom.threshold = mix(D.bloom[2], E.bloom[2], e); }
+    palette?.applyLight(light, { real: realStrips });
+    invalidate();
+  }
+  function fadeLight(to, dur = 1100) { lightTween = { from: { ...light }, to: { ...to }, start: performance.now(), dur }; }
+
+  // ---------- assembly animation: cabinets drop into place, decor last ----------
+  let assembly = null, introRunning = false, introPending = intro && !reducedMotion(), rebaseAt = 0;
+  function startAssembly(speed = 1) {
+    finishAssembly();
+    kitchen.updateMatrixWorld(true);
+    const items = [], v = new THREE.Vector3();
+    let lo = Infinity, hi = -Infinity;
+    kitchen.children.forEach((child, idx) => {
+      if (idx === 0) return; // the room shell stays
+      const inRun = child.isGroup && child.userData.run;
+      child.traverse((o) => {
+        if (!o.isMesh) return;
+        o.getWorldPosition(v);
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        const r = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z);
+        const cat = !inRun ? 2 : v.y < 0.95 ? 0 : r < 0.16 ? 2 : 1;
+        const sweep = v.x + v.z; lo = Math.min(lo, sweep); hi = Math.max(hi, sweep);
+        items.push({ o, p0: o.position.clone(), s0: o.scale.clone(), cat, sweep, drop: cat === 2 && !inRun ? 0.9 : 0.45 });
+      });
+    });
+    for (const it of items) { it.delay = (it.cat * 650 + ((it.sweep - lo) / (hi - lo || 1)) * 900) / speed; it.dur = 620 / speed; }
+    assembly = { items, start: performance.now(), end: Math.max(...items.map((i) => i.delay + i.dur)) };
+    rebaseAt = performance.now(); // the first frame may stall on shader compiles: start the clocks once it is drawn
+    stepAssembly(assembly.start);
+  }
+  function stepAssembly(now) {
+    const t = now - assembly.start;
+    for (const it of assembly.items) {
+      const k = Math.min(1, Math.max(0, (t - it.delay) / it.dur)), s = Math.max(1e-4, ease.back(k));
+      it.o.scale.set(it.s0.x * s, it.s0.y * s, it.s0.z * s);
+      it.o.position.y = it.p0.y + (1 - ease.out(k)) * it.drop;
+    }
+    if (t >= assembly.end) finishAssembly();
+  }
+  function finishAssembly() {
+    if (!assembly) return;
+    for (const it of assembly.items) { it.o.scale.copy(it.s0); it.o.position.copy(it.p0); }
+    assembly = null; renderer.shadowMap.needsUpdate = true; invalidate();
+  }
+  // Opening sequence: dark room, camera glides in while the kitchen assembles, lamps switch on, then morning light.
+  function startIntro() {
+    introRunning = true;
+    light = { ...STATES.dark }; applyMood();
+    startAssembly(1);
+    const v = spec.views.overview, T = new THREE.Vector3(...v.t), off = new THREE.Vector3(...v.c).sub(T);
+    const r = Math.hypot(off.x, off.z) * 1.45, a = Math.atan2(off.x, off.z) + 0.5;
+    const from = new THREE.Vector3(T.x + Math.sin(a) * r, T.y + off.y + 1.3, T.z + Math.cos(a) * r);
+    camera.position.copy(from); camera.lookAt(T);
+    tween = { fromT: T.clone(), fromC: from, toT: T, toC: new THREE.Vector3(...v.c), start: performance.now(), dur: 3400 };
+    const t0 = performance.now();
+    lightQueue = [{ at: t0 + 2900, to: STATES.evening, dur: 1300 }, { at: t0 + 5600, to: STATES.day, dur: 1900 }];
+  }
+  function endIntro() {
+    if (!introRunning) return;
+    introRunning = false; finishAssembly(); lightQueue = []; lightTween = null;
+    if (tween) { controls.target.copy(tween.toT); camera.position.copy(tween.toC); tween = null; controls.update(); }
+    light = { ...STATES.day }; applyMood(); onIntroEnd?.();
   }
 
   // ---------- camera ----------
   let tween = null, swaying = sway, viewName = 'overview';
   const t0 = performance.now();
-  controls.addEventListener('start', () => { swaying = false; tween = null; });
+  controls.addEventListener('start', () => { endIntro(); swaying = false; tween = null; });
   function setView(name, animate = true) {
     const v = spec?.views[name]; if (!v) return;
     viewName = name;
@@ -270,6 +347,14 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   function loop(now) {
     frameReq = requestAnimationFrame(loop);
     if (!visible || !running || compiling) { last = 0; return; }
+    if (assembly) { stepAssembly(now); dirty = true; }
+    if (lightQueue.length && now >= lightQueue[0].at) { const q = lightQueue.shift(); fadeLight(q.to, q.dur); }
+    if (lightTween) {
+      const k = Math.min(1, (now - lightTween.start) / lightTween.dur), e = ease.inOut(k);
+      light = { eve: mix(lightTween.from.eve, lightTween.to.eve, e), lamps: mix(lightTween.from.lamps, lightTween.to.lamps, e) };
+      applyMood();
+      if (k === 1) { lightTween = null; if (introRunning && !lightQueue.length && !assembly) { introRunning = false; onIntroEnd?.(); } }
+    }
     if (tween) {
       const k = Math.min(1, (now - tween.start) / tween.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(tween.fromT, tween.toT, e); camera.position.lerpVectors(tween.fromC, tween.toC, e);
@@ -285,6 +370,12 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     } else controls.update();
     if (!dirty) { last = 0; return; }
     render(); dirty = false; onFrame?.();
+    if (rebaseAt) { // shift every animation clock by the time the first frame took
+      const d = performance.now() - rebaseAt; rebaseAt = 0;
+      if (assembly) assembly.start += d;
+      if (tween) tween.start += d;
+      for (const q of lightQueue) q.at += d;
+    }
     if (composer && last) {
       samples++; if (now - last > 50) slow++;
       if (samples >= 24) { if (slow > 14) dropComposer(); samples = 0; slow = 0; }
@@ -294,6 +385,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
 
   const api = {
     setDesign(d) {
+      endIntro(); finishAssembly();
       const next = resolveDesign(d);
       const reframe = !current || current.layout !== next.layout;
       current = next; build(current, reframe);
@@ -301,13 +393,20 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     },
     get design() { return current; },
     get view() { return viewName; },
-    get mood() { return mood; },
+    get mood() { return (lightTween ? lightTween.to : light).eve > 0.5 ? 'evening' : 'day'; },
+    get introRunning() { return introRunning; },
+    skipIntro: endIntro,
     /** Resolves once the first design is compiled and can be drawn without stalling. */
     ready,
-    setMood(m) { if (MOODS[m] && m !== mood) { mood = m; applyMood(); } },
+    setMood(m, animate = true) {
+      if (!STATES[m]) return;
+      endIntro();
+      if (animate && !reducedMotion()) fadeLight(STATES[m]); else { lightTween = null; light = { ...STATES[m] }; applyMood(); }
+    },
     setView,
     resetView() { setView('overview'); },
     snapshot(w = 640, h = 400) {
+      endIntro(); finishAssembly();
       render();
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const g = c.getContext('2d');

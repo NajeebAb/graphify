@@ -1,0 +1,54 @@
+// Shared behaviour for every public page: contact links from CONFIG, header, mobile menu, scroll reveals.
+import { CONFIG } from './config.js';
+
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+export const waLink = (text) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
+const DEFAULT_WA = `السلام عليكم، أبغى أستفسر عن مطابخ ${CONFIG.brandAr}`;
+const ext = (a, href) => { a.href = href; a.target = '_blank'; a.rel = 'noopener'; };
+
+// contact data
+$$('[data-wa]').forEach((a) => ext(a, waLink(a.dataset.wa || DEFAULT_WA)));
+$$('[data-tel]').forEach((a) => (a.href = 'tel:' + (CONFIG.phones[+a.dataset.tel] || CONFIG.phones[0]).tel));
+$$('[data-phone]').forEach((n) => (n.textContent = (CONFIG.phones[+n.dataset.phone] || CONFIG.phones[0]).display));
+$$('[data-phones]').forEach((n) => n.replaceChildren(...CONFIG.phones.flatMap((p, i) => {
+  const a = Object.assign(document.createElement('a'), { href: 'tel:' + p.tel, textContent: p.display });
+  return i ? [document.createElement('br'), a] : [a];
+})));
+$$('[data-mail]').forEach((a) => (a.href = 'mailto:' + CONFIG.email));
+$$('[data-email]').forEach((n) => (n.textContent = CONFIG.email));
+$$('[data-address]').forEach((n) => (n.textContent = CONFIG.address));
+$$('[data-map]').forEach((a) => ext(a, CONFIG.mapUrl));
+$$('[data-social]').forEach((a) => { const u = CONFIG.socials[a.dataset.social]; if (u) ext(a, u); else a.remove(); });
+$$('[data-link]').forEach((a) => { const u = CONFIG.links[a.dataset.link]; if (u) ext(a, u); else a.closest('li')?.remove(); });
+$$('[data-year]').forEach((n) => (n.textContent = new Date().getFullYear()));
+
+// header: solid once the page scrolls
+const header = $('#header');
+if (header && !header.classList.contains('solid')) {
+  const onScroll = () => header.classList.toggle('scrolled', scrollY > 30);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+}
+
+// mobile menu
+const burger = $('#burger');
+burger?.addEventListener('click', () => {
+  const open = document.body.classList.toggle('menu-open');
+  burger.setAttribute('aria-expanded', String(open));
+});
+$('#nav')?.addEventListener('click', (e) => { if (e.target.closest('a')) { document.body.classList.remove('menu-open'); burger?.setAttribute('aria-expanded', 'false'); } });
+
+// reveal on scroll (+ stagger children of [data-stagger])
+$$('[data-stagger]').forEach((g) => [...g.querySelectorAll('[data-reveal]')].forEach((el, i) => el.style.setProperty('--d', `${Math.min(i, 8) * 0.09}s`)));
+const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+$$('[data-reveal]').forEach((el) => io.observe(el));
+
+// scrollspy for in-page nav links
+const links = $$('#nav a[href^="#"]');
+const spied = links.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+if (spied.length) {
+  const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (e.isIntersecting) links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  spied.forEach((s) => spy.observe(s));
+}
