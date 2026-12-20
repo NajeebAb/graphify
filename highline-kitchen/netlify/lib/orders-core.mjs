@@ -53,6 +53,7 @@ export function validateOrder(body) {
     counter: slug(d.counter),
     floor: slug(d.floor),
     wall: slug(d.wall),
+    glass: slug(d.glass),
   };
 
   let snapshot = '';

@@ -50,6 +50,13 @@ export const WALLS = {
 
 // hood: chimney | canopy | integrated ; pendant: dome | globe | lantern | linear | rattan
 // stool: modern | classic | gold | wood ; shelves: open shelves instead of one wall cabinet
+// Wall units: solid fronts, glass on the end units, or glass everywhere (lit inside, dishes on shelves)
+export const GLASS = {
+  none: { nameAr: 'بدون زجاج' },
+  accent: { nameAr: 'زجاج جزئي' },
+  full: { nameAr: 'زجاج كامل' },
+};
+
 export const STYLES = {
   modern: {
     nameAr: 'مودرن', descAr: 'أسطح لامعة وخطوط نظيفة ومقابض طولية',
@@ -67,7 +74,7 @@ export const STYLES = {
     nameAr: 'نيو كلاسيك', descAr: 'إطارات رفيعة مع لمسات ذهبية هادئة',
     door: 'shaker', handle: 'bar', handleColor: '#c9a55c', finish: 'satin', crown: true, led: true,
     hood: 'canopy', pendant: 'globe', stool: 'gold', shelves: false,
-    defaults: { layout: 'l', cabinet: 'greige', counter: 'calacatta', floor: 'marble', wall: 'warm-white' },
+    defaults: { layout: 'l', cabinet: 'greige', counter: 'calacatta', floor: 'marble', wall: 'warm-white', glass: 'accent' },
   },
   minimal: {
     nameAr: 'مينيمال', descAr: 'بدون مقابض — بساطة مطلقة وألوان مطفية',
@@ -85,7 +92,7 @@ export const STYLES = {
     nameAr: 'فاخر', descAr: 'أسود ملكي مع ذهبي وإضاءة مخفية',
     door: 'slab', handle: 'edge', handleColor: '#d4af37', finish: 'gloss', crown: false, led: true,
     hood: 'integrated', pendant: 'globe', stool: 'gold', shelves: false,
-    defaults: { layout: 'u', cabinet: 'black', counter: 'marquina', floor: 'marble', wall: 'greige' },
+    defaults: { layout: 'u', cabinet: 'black', counter: 'marquina', floor: 'marble', wall: 'greige', glass: 'accent' },
   },
 };
 
@@ -100,10 +107,11 @@ export function resolveDesign(d = {}) {
     counter: COUNTERS[d.counter] ? d.counter : def.counter,
     floor: FLOORS[d.floor] ? d.floor : def.floor,
     wall: WALLS[d.wall] ? d.wall : def.wall,
+    glass: GLASS[d.glass] ? d.glass : def.glass || 'none',
   };
 }
 
 export function describeDesign(d) {
   const r = resolveDesign(d);
-  return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${CABINETS[r.cabinet].nameAr} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}`;
+  return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${CABINETS[r.cabinet].nameAr} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}${r.glass === 'none' ? '' : ' • خزائن علوية ' + GLASS[r.glass].nameAr}`;
 }

@@ -133,6 +133,30 @@ function mergeSpans(spans) {
   return out;
 }
 
+/** Wall unit with glass doors: open carcass, lit back, shelves with dishes, thin metal frames. */
+function glassUnit(g, P, w, wh, cx, wy, seed) {
+  const t = 0.018, D = WALL_DEPTH, yb = wy - wh / 2, yt = wy + wh / 2;
+  box(g, w, wh, 0.012, P.carcass, cx, wy, 0.006);                                   // back
+  for (const sx of [-1, 1]) box(g, t, wh, D, P.carcass, cx + sx * (w / 2 - t / 2), wy, D / 2);
+  box(g, w, t, D, P.carcass, cx, yb + t / 2, D / 2); box(g, w, t, D, P.carcass, cx, yt - t / 2, D / 2);
+  mesh(g, planeGeo(w - 0.05, wh - 0.05), P.glow, cx, wy, 0.014, { shadow: false, receive: false }); // light washing the back
+  box(g, w - 0.06, 0.008, 0.012, P.led, cx, yt - t - 0.005, D - 0.05, { shadow: false });
+  const shelfYs = [yb + t, yb + wh * 0.36, yb + wh * 0.68];
+  shelfYs.forEach((sy, i) => {
+    if (i) box(g, w - 2 * t, 0.014, D - 0.04, P.carcass, cx, sy, (D - 0.04) / 2 + 0.012);
+    shelfDecor(g, P, cx, sy + (i ? 0.007 : 0), D * 0.5, w - 0.08, seed + i * 0.37);
+  });
+  const frame = P.st.handleColor === '#d4af37' || P.st.handleColor === '#c9a55c' || P.st.handleColor === '#b08d57' ? P.accent : P.frame;
+  const leaves = w >= 0.75 ? [[cx - w / 4, w / 2, 'R'], [cx + w / 4, w / 2, 'L']] : [[cx, w, 'R']];
+  for (const [lx, lw, side] of leaves) {
+    const fw = lw - GAP * 2, fh = wh - GAP * 2, f = 0.022, z = D + FRONT_T / 2;
+    rbox(g, fw, f, FRONT_T, frame, lx, wy + fh / 2 - f / 2, z, {}, 0.004); rbox(g, fw, f, FRONT_T, frame, lx, wy - fh / 2 + f / 2, z, {}, 0.004);
+    rbox(g, f, fh - 2 * f, FRONT_T, frame, lx - fw / 2 + f / 2, wy, z, {}, 0.004); rbox(g, f, fh - 2 * f, FRONT_T, frame, lx + fw / 2 - f / 2, wy, z, {}, 0.004);
+    mesh(g, planeGeo(fw - 2 * f, fh - 2 * f), P.clearGlass, lx, wy, z, { shadow: false, receive: false });
+    if (P.st.handle !== 'none') handle(g, P, 'wall' + side, fw, fh, lx, wy, D);
+  }
+}
+
 export function buildRun(run, P) {
   const g = new THREE.Group();
   const L = sumW(run.modules), t = topT(P), ctTop = H.base + t, zf = DEPTH;
@@ -140,6 +164,10 @@ export function buildRun(run, P) {
   const wallUnits = run.wall;
   let x = 0;
   const cuts = [], strips = [], doorSpans = [];
+  const wallIdx = !run.wall ? [] : run.modules.map(([ty], i) => [ty, i]).filter(([ty, i]) => !ty.startsWith('tall') && !(ty === 'hob' && st.hood !== 'integrated')
+    && !(st.shelves && (ty === 'drawers' || ty === 'dish')) && !(ty === 'sink' && run.window)).map(([, i]) => i);
+  const glassMode = P.design.glass || 'none';
+  const glassAt = new Set(glassMode === 'full' ? wallIdx : glassMode === 'accent' && wallIdx.length >= 2 ? [wallIdx[0], wallIdx[wallIdx.length - 1]] : glassMode === 'accent' ? wallIdx : []);
   run.modules.forEach(([type, w], idx) => {
     const cx = x + w / 2, tall = type.startsWith('tall');
     const topY = tall ? H.wallTop : type === 'sink' ? H.base - 0.2 : H.base;
@@ -187,15 +215,16 @@ export function buildRun(run, P) {
           shelfDecor(g, P, cx, sy + 0.02, 0.13, w - 0.06, idx + sy);
         }
       } else if (!windowHere) {
-        box(g, w, wh, WALL_DEPTH, P.carcass, cx, wy, WALL_DEPTH / 2);
-        doors(g, P, w, wh, cx, wy, WALL_DEPTH, 'wall');
+        const glass = glassAt.has(idx);
+        if (glass) glassUnit(g, P, w, wh, cx, wy, idx + x);
+        else { box(g, w, wh, WALL_DEPTH, P.carcass, cx, wy, WALL_DEPTH / 2); doors(g, P, w, wh, cx, wy, WALL_DEPTH, 'wall'); }
         if (type === 'hob') box(g, w - 0.02, 0.012, 0.3, P.brushed, cx, H.wallBottom - 0.007, 0.2, { shadow: false }); // slim hood visor
         // under-cabinet LED strip (+ soft glow planes; real area lights are added by the viewer)
         box(g, w - 0.04, 0.01, 0.015, P.led, cx, H.wallBottom - 0.006, WALL_DEPTH - 0.04, { shadow: false });
         mesh(g, planeGeo(w - 0.02, 0.38), P.glow, cx, H.wallBottom - 0.19, 0.013, { shadow: false, receive: false });
         mesh(g, planeGeo(w - 0.02, 0.4), P.glow, cx, ctTop + 0.002, 0.2, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
         strips.push([x + 0.02, x + w - 0.02]);
-        doorSpans.push([x, x + w]);
+        if (!glass) doorSpans.push([x, x + w]); // no downlight wash painted on glass
       }
       // backsplash slab (full height behind hood/shelves, below the window otherwise)
       const bTop = windowHere ? H.sill : hoodHere || shelves ? H.wallTop : H.wallBottom;

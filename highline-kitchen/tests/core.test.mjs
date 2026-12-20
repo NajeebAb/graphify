@@ -32,6 +32,10 @@ test('validateOrder keeps floor and wall choices', () => {
   assert.equal(r.order.design.wall, 'warm-white');
   assert.equal(validateOrder({ ...good, design: { floor: 'Bad Floor!' } }).order.design.floor, '');
 });
+test('validateOrder keeps the glass wall-unit choice', () => {
+  assert.equal(validateOrder({ ...good, design: { ...good.design, glass: 'accent' } }).order.design.glass, 'accent');
+  assert.equal(validateOrder({ ...good, design: { glass: '<b>' } }).order.design.glass, '');
+});
 test('validateOrder requires name, phone, city', () => {
   const r = validateOrder({});
   assert.equal(r.ok, false);

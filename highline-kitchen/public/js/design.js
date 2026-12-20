@@ -1,7 +1,7 @@
 // 3D design page: studio (options, lighting, camera), intro animation, order form.
 import { $, $$, waLink } from './common.js';
 import { CONFIG } from './config.js';
-import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, resolveDesign, describeDesign } from './designs.js';
+import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, resolveDesign, describeDesign } from './designs.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
@@ -39,9 +39,10 @@ chipGroup($('#optCabinet'), CABINETS, 'cabinet', (id, c) => swatch(c.nameAr, c.w
 chipGroup($('#optCounter'), COUNTERS, 'counter', (id, c) => swatch(c.nameAr, c.swatch));
 chipGroup($('#optFloor'), FLOORS, 'floor', (id, f) => swatch(f.nameAr, f.swatch));
 chipGroup($('#optWall'), WALLS, 'wall', (id, w) => swatch(w.nameAr, w.color));
+chipGroup($('#optGlass'), GLASS, 'glass', (id, g) => el('button', { className: 'chip', textContent: g.nameAr }));
 
 const GROUPS = [['#optStyle', 'style', STYLES, '#valStyle'], ['#optLayout', 'layout', LAYOUTS, '#valLayout'], ['#optCabinet', 'cabinet', CABINETS, '#valCabinet'],
-  ['#optCounter', 'counter', COUNTERS, '#valCounter'], ['#optFloor', 'floor', FLOORS, '#valFloor'], ['#optWall', 'wall', WALLS, '#valWall']];
+  ['#optCounter', 'counter', COUNTERS, '#valCounter'], ['#optFloor', 'floor', FLOORS, '#valFloor'], ['#optWall', 'wall', WALLS, '#valWall'], ['#optGlass', 'glass', GLASS, '#valGlass']];
 function syncUI() {
   const d = state.design;
   for (const [sel, key, items, val] of GROUPS) {

@@ -70,6 +70,10 @@
 .layout-card svg rect { fill: currentColor; opacity: .85; }
 .layout-card[aria-pressed='true'] { border-color: var(--red); background: var(--red-50); color: var(--red); }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1.5px solid var(--line); background: var(--paper); border-radius: 999px; padding: 9px 16px; cursor: pointer; font-weight: 700; font-size: .88rem; transition: border-color .2s, background .2s, color .2s; }
+.chip:hover { border-color: var(--red); }
+.chip[aria-pressed='true'] { background: var(--red-50); border-color: var(--red); color: var(--red); }
 .swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; transition: transform .15s, box-shadow .15s; }
 .swatch:hover { transform: scale(1.08); }
 .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2.5px var(--red); transform: scale(1.08); }
