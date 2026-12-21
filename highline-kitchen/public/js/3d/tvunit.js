@@ -6,6 +6,7 @@ import { box, rbox, mesh, planeGeo, cylGeo, sphGeo, latheGeo, circleGeo, cachedT
 import { front, H, FRONT_T } from './builders.js';
 import { concreteTexture, marbleTexture, rng } from './textures.js';
 import { TVSTYLES, CABINETS } from '../designs.js';
+import { sofa } from './furnish.js';
 
 const TD = 0.4; // tower / niche panel depth
 const CD = 0.42, CB = 0.22, CH = 0.36; // floating console: depth, height above the floor, height
@@ -164,20 +165,9 @@ export function buildTvRun(run, P, design, tv) {
 // ---------- living room ----------
 /** Sofa facing the TV wall, rug and a floor lamp. World coordinates. */
 export function buildLivingRoom(P, { x, z, len, lampSide = -1 }) {
-  const g = new THREE.Group(), M = mats(P), d = 0.95, fz = z - d / 2;
+  const g = new THREE.Group(), d = 0.95;
   mesh(g, planeGeo(Math.min(3.4, len + 1.0), 2.5), P.rug, x, RUG_Y, z - 0.85, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
-  // sofa
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(g, cylGeo(0.02, 0.016, 0.06, 10), P.darkWood, x + sx * (len / 2 - 0.08), 0.03, z + sz * (d / 2 - 0.08));
-  rbox(g, len, 0.2, d, M.sofa, x, 0.16, z, {}, 0.04);
-  rbox(g, len, 0.46, 0.2, M.sofa, x, 0.49, z + d / 2 - 0.1, {}, 0.06);
-  for (const sx of [-1, 1]) rbox(g, 0.18, 0.36, d, M.sofa, x + sx * (len / 2 - 0.09), 0.42, z, {}, 0.07);
-  const inner = len - 0.36, n = inner > 2.0 ? 3 : 2, cw = inner / n;
-  for (let i = 0; i < n; i++) {
-    const cx = x - inner / 2 + cw * (i + 0.5);
-    rbox(g, cw - 0.015, 0.14, d - 0.24, M.sofa, cx, 0.33, fz + (d - 0.24) / 2 + 0.02, {}, 0.05);
-    const back = rbox(g, cw - 0.03, 0.4, 0.16, M.sofa, cx, 0.6, z + d / 2 - 0.27, {}, 0.07); back.rotation.x = -0.12;
-  }
-  for (const sx of [-1, 1]) { const p = rbox(g, 0.4, 0.38, 0.12, M.pillow, x + sx * (inner / 2 - 0.25), 0.58, z + d / 2 - 0.38, {}, 0.06); p.rotation.set(-0.2, sx * 0.15, sx * 0.08); }
+  sofa(g, P, { x, z, len, d }); // the same upholstered sofa as the whole-home tour
   // floor lamp at one end of the sofa (the left by default, away from the single-room camera); glows in the evening
   const lx = x + lampSide * (len / 2 + 0.38);
   if (lx > 0.3 && lx < 5.3) {

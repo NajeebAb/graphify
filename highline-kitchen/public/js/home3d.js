@@ -15,11 +15,12 @@ import { setTextureScale } from './3d/textures.js';
 import { createPalette, onTextureLoad, texturesSettled } from './3d/kit.js';
 import { homePlan, HOME } from './3d/homeplan.js';
 import { buildApartment } from './3d/apartment.js';
-import { makeGrid, blockRect, inflate, nearestFree, findPath, moveWithCollision, isFree } from './3d/nav.js';
+import { makeGrid, blockRect, inflate, nearestFree, findPath, moveWithCollision, isFree, lineFree } from './3d/nav.js';
+import { track, chaikin, polyPath, glideProfile, damp, dampAngle, smoothstep } from './3d/camrig.js';
 
 const MOODS = {
-  day: { exposure: 0.95, env: 0.38, hemi: 0.24, key: 1.7, fill: 0, pendant: 0, bloom: [0.1, 0.35, 1.6], bgTop: '#f1ede7', bgBottom: '#d9d2c7', sky: '#fffaf2', ground: '#a8957d' },
-  evening: { exposure: 1.05, env: 0.12, hemi: 0.1, key: 0, fill: 3.6, pendant: 3.2, bloom: [0.42, 0.45, 0.95], bgTop: '#26282d', bgBottom: '#121214', sky: '#6d7fa8', ground: '#3a2c20' },
+  day: { exposure: 0.95, env: 0.38, hemi: 0.24, key: 1.7, fill: 4.2, fillColor: '#fff3e2', pendant: 0, bloom: [0.1, 0.35, 1.6], bgTop: '#f1ede7', bgBottom: '#d9d2c7', sky: '#fffaf2', ground: '#a8957d' },
+  evening: { exposure: 1.05, env: 0.12, hemi: 0.1, key: 0, fill: 3.6, fillColor: '#ffcf9a', pendant: 3.2, bloom: [0.42, 0.45, 0.95], bgTop: '#26282d', bgBottom: '#121214', sky: '#6d7fa8', ground: '#3a2c20' },
 };
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -49,7 +50,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
 
   const camera = new THREE.PerspectiveCamera(DOLL_FOV, 1, 0.5, 120);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.rotateSpeed = 0.6;
+  controls.enableDamping = true; controls.dampingFactor = 0.05; controls.rotateSpeed = 0.45; controls.zoomSpeed = 0.6; // heavy, smooth hand
   controls.minPolarAngle = 0.12; controls.maxPolarAngle = 1.32;
   controls.minAzimuthAngle = -1.45; controls.maxAzimuthAngle = 1.45; // always from the front half: the back wall never hides a room
   controls.screenSpacePanning = false;
@@ -84,9 +85,9 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const stopTexWatch = onTextureLoad(() => { renderer.shadowMap.needsUpdate = true; invalidate(); });
   controls.addEventListener('change', () => { clampTarget(); invalidate(); });
   let light = { eve: startMood === 'evening' ? 1 : 0 }, lightTween = null;
-  let mode = 'doll', trans = null, swaying = true, swayFrom = performance.now(), dollHome = null, introAnim = null;
-  const walk = { x: 0, z: 0, yaw: 0, pitch: 0, path: null, leg: 0, speed: 0, turnTo: null, turnRate: 3, keys: new Set(), gyro: null };
-  let tourToken = 0, onTourEnd = null;
+  let mode = 'doll', move = null, film = null, swaying = true, swayFrom = performance.now(), dollHome = null;
+  const walk = { x: 0, z: 0, yaw: 0, pitch: 0, gyaw: 0, gpitch: 0, glide: null, vel: [0, 0], keys: new Set(), gyro: null };
+  let onTourEnd = null;
   let readyResolve; const ready = new Promise((r) => (readyResolve = r));
 
   function applyMood() {
@@ -99,8 +100,8 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     // fill lamps light the rooms from inside; from above their reflections on polished marble read as glare spots,
     // so the view from above gets soft ambient light instead
     const fillScale = mode === 'walk' ? 1 : 0;
-    for (const l of fills) l.intensity = l.userData.on ? mix(D.fill, E.fill, e) * fillScale : 0;
-    hemi.intensity += (1 - fillScale) * 0.12 * e;
+    for (const l of fills) { l.intensity = l.userData.on ? mix(D.fill, E.fill, e) * fillScale : 0; l.color.lerpColors(new THREE.Color(D.fillColor), new THREE.Color(E.fillColor), e); }
+    hemi.intensity += (1 - fillScale) * 0.12 * e + fillScale * 0.4 * (1 - e); // and daylight bounces around inside
     for (const l of pendants) l.intensity = l.userData.on ? mix(D.pendant, E.pendant, e) : 0;
     if (bloom) { bloom.strength = mix(D.bloom[0], E.bloom[0], e); bloom.radius = mix(D.bloom[1], E.bloom[1], e); bloom.threshold = mix(D.bloom[2], E.bloom[2], e); }
     const g = bgCanvas.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
@@ -108,7 +109,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     grad.addColorStop(0, c(D.bgTop, E.bgTop)); grad.addColorStop(1, c(D.bgBottom, E.bgBottom));
     g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true;
     if (palettes) for (const p of Object.values(palettes)) p.applyLight({ eve: e, lamps: 1 }, { real: false });
-    if (apt) apt.ceiling.emissiveIntensity = mix(0.32, 0.05, e);
+    if (apt) {
+      apt.ceiling.emissiveIntensity = mix(0.45, 0.05, e);
+      for (const fm of apt.glow) { fm.led.emissiveIntensity = mix(0.5, 4.2, e); fm.glow.opacity = mix(0.05, 0.55, e); fm.gypsum.emissiveIntensity = mix(0.45, 0.06, e); }
+    }
     invalidate();
   }
 
@@ -158,12 +162,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
 
   // ---- visibility per mode ----
   let cutKey = '';
-  function setVisibility(m) {
-    for (const o of apt.dollHidden) o.visible = m === 'walk';
-    const was = mode; mode = m; applyMood(); mode = was;
-    if (m === 'walk') { for (const w of apt.outer) { w.full.visible = true; w.stub.visible = false; } cutKey = ''; renderer.shadowMap.needsUpdate = true; }
-    else updateCutaway(true);
-  }
+  function setVisibility(m) { setDetails(m === 'walk', true); setInside(m === 'walk', true); } // a new model starts in the current mode
   function updateCutaway(force = false) {
     if (!apt) return;
     const c = camera.position, k = apt.outer.map((w) => { const d = w.axis === 'x' ? (c.z - w.at) * w.normal[1] : (c.x - w.at) * w.normal[0]; return d > 0 ? 1 : 0; }).join('');
@@ -201,17 +200,22 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     swayFrom = performance.now(); invalidate();
   }
   function clampTarget() {
-    if (!plan || mode !== 'doll' || trans) return;
+    if (!plan || mode !== 'doll' || move) return;
     const t = controls.target, { W, D } = plan.size;
     t.x = Math.min(W, Math.max(0, t.x)); t.z = Math.min(D, Math.max(0, t.z)); t.y = Math.min(1.5, Math.max(0, t.y));
   }
-  controls.addEventListener('start', () => { swaying = false; introAnim = null; });
+  controls.addEventListener('start', () => { swaying = false; });
 
+  /** Opening shot: the camera sweeps down around the model while its walls rise. */
   function startIntro() {
-    const v = dollHome, from = v.t.clone().add(new THREE.Vector3(0, v.dist * 1.15, v.dist * 0.18));
-    introAnim = { start: performance.now(), dur: 2800, from, to: v.pos.clone() };
-    camera.position.copy(from); camera.lookAt(v.t);
-    for (const o of apt.group.children) if (o.name?.startsWith('wall-') || o.name?.startsWith('stub-')) o.scale.y = 0.02;
+    const v = dollHome, C = v.t.toArray(), off = v.pos.clone().sub(v.t), r = Math.hypot(off.x, off.z), a = Math.atan2(off.x, off.z);
+    const at = (da, h, rr) => [v.t.x + Math.sin(a + da) * rr, v.t.y + h, v.t.z + Math.cos(a + da) * rr];
+    const walls = apt.group.children.filter((o) => o.name?.startsWith('wall-') || o.name?.startsWith('stub-'));
+    walls.forEach((o) => (o.scale.y = 0.02));
+    startMove([{ t: 0, p: at(0.85, v.dist * 1.05, r * 0.45), l: C, f: DOLL_FOV }, { t: 2.3, p: at(0.3, off.y * 1.2, r * 0.92), l: C }, { t: 4.4, p: v.pos.toArray(), l: C }], {
+      onTick: (t) => { const k = easeOut(Math.min(1, t / 2)); walls.forEach((o) => (o.scale.y = 0.02 + 0.98 * k)); if (k < 1) renderer.shadowMap.needsUpdate = true; },
+      done: () => { walls.forEach((o) => (o.scale.y = 1)); renderer.shadowMap.needsUpdate = true; controls.target.copy(v.t); controls.enabled = true; controls.update(); swaying = true; swayFrom = performance.now(); },
+    });
   }
 
   // ---- labels (doll view) ----
@@ -219,135 +223,206 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   function emitLabels() {
     if (!onLabels || !plan) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    onLabels(mode !== 'doll' || trans ? [] : plan.zones.map((z) => {
+    onLabels(mode !== 'doll' || move ? [] : plan.zones.map((z) => {
       lv.set(...z.label).project(camera);
       return { id: z.id, nameAr: z.nameAr, x: (lv.x * 0.5 + 0.5) * w, y: (-lv.y * 0.5 + 0.5) * h, visible: lv.z < 1 && Math.abs(lv.x) < 1.1 && Math.abs(lv.y) < 1.1 };
     }));
   }
 
-  // ---- walk ----
+  // ---- walk: the camera glides like a gimbal, never jerks ----
+  // walk.x/z/yaw/pitch is what is drawn; walk.gyaw/gpitch is where the visitor wants to look (drag, keys, phone tilt).
+  // The view eases toward the goal every frame, and moves follow softened paths with gentle starts and stops.
   const look = () => { camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); };
   const walkFov = () => (camera.aspect < 0.8 ? 76 : 66);
   // tall screens look a little further down: the floor you tap to walk sits above the control bar
   const walkPitch = (p) => (p ?? -0.08) - (camera.aspect < 0.8 ? 0.17 : 0);
-  function placeAt(st) {
-    const p = nearestFree(grid, st.pos[0], st.pos[1], 2.5) || st.pos;
-    walk.x = p[0]; walk.z = p[1]; walk.yaw = st.yaw; walk.pitch = walkPitch(st.pitch); walk.path = null; walk.turnTo = null;
-    camera.position.set(walk.x, HOME.EYE, walk.z); look(); emitWalk(); invalidate();
-  }
   function emitWalk() { onWalk?.({ x: walk.x, z: walk.z, yaw: walk.yaw, zone: zoneAt(walk.x) }); }
   const zoneAt = (x) => plan.zones.find((z) => x >= z.x0 - 0.06 && x <= z.x1 + 0.06)?.id || null;
+  const ahead = (x, z, yaw, pitch, d = 3) => [x - Math.sin(yaw) * d, HOME.EYE + Math.tan(pitch) * d, z - Math.cos(yaw) * d];
+  const standOf = (zoneId) => (zoneId ? plan.zones.find((z) => z.id === zoneId)?.stand : plan.spawn);
+
+  // keyframed camera moves (dive in, rise out, the film tour, doll moves)
+  function startMove(keys, { onTick, done } = {}) { move = { tr: track(keys), start: performance.now(), onTick, done }; controls.enabled = false; swaying = false; }
+  function stepMove(now) {
+    const t = Math.min(move.tr.duration, (now - move.start) / 1000), k = move.tr(t);
+    camera.position.set(...k.p); camera.lookAt(k.l[0], k.l[1], k.l[2]); camera.fov = k.f; camera.updateProjectionMatrix();
+    move.onTick?.(t, k);
+    if (mode === 'doll') updateCutaway();
+    if (t >= move.tr.duration) { const d = move.done; move = null; d?.(); }
+  }
+  // what is shown follows where the camera is: room details below the ceiling, full walls once inside
+  let details = false, inside = false;
+  function setDetails(on, force = false) { if (on === details && !force) return; details = on; for (const o of apt.dollHidden) o.visible = on; invalidate(); }
+  function setInside(on, force = false) {
+    if (on === inside && !force) return; inside = on;
+    const was = mode; mode = on ? 'walk' : 'doll'; applyMood(); if (!on) updateCutaway(true); else { for (const w of apt.outer) { w.full.visible = true; w.stub.visible = false; } cutKey = ''; renderer.shadowMap.needsUpdate = true; } mode = was;
+    camera.near = on ? 0.1 : 0.5; camera.updateProjectionMatrix();
+  }
+  const isInside = (p) => p[0] > 0.1 && p[0] < plan.size.W - 0.1 && p[2] > 0.1 && p[2] < plan.size.D - 0.35 && p[1] < 2.6;
 
   function enter(zoneId = null) {
-    if (!plan || trans || mode === 'walk') return;
-    const st = zoneId ? plan.zones.find((z) => z.id === zoneId)?.stand : plan.spawn;
-    const p = nearestFree(grid, st.pos[0], st.pos[1], 2.5) || st.pos;
-    const eye = new THREE.Vector3(p[0], HOME.EYE, p[1]);
-    const above = new THREE.Vector3(p[0], 5.2, Math.min(p[1] + 1.4, plan.size.D - 0.3));
-    const pitch = walkPitch(st.pitch), qEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, st.yaw, 0, 'YXZ'));
-    const m = new THREE.Matrix4().lookAt(above, new THREE.Vector3(p[0] - Math.sin(st.yaw) * 2, 0.6, p[1] - Math.cos(st.yaw) * 2), camera.up);
-    const qMid = new THREE.Quaternion().setFromRotationMatrix(m);
-    swaying = false; introAnim = null; controls.enabled = false;
-    const fast = reducedMotion();
-    trans = { steps: [
-      { dur: fast ? 1 : 1150, fromP: camera.position.clone(), toP: above, fromQ: camera.quaternion.clone(), toQ: qMid, fromF: camera.fov, toF: DOLL_FOV },
-      { dur: fast ? 1 : 1350, fromP: above, toP: eye, fromQ: qMid, toQ: qEnd, fromF: DOLL_FOV, toF: walkFov(), onStart: () => { setVisibility('walk'); camera.near = 0.1; } },
-    ], i: 0, start: performance.now(), done: () => { mode = 'walk'; walk.x = p[0]; walk.z = p[1]; walk.yaw = st.yaw; walk.pitch = pitch; look(); emitWalk(); onMode?.('walk'); } };
-    trans.steps[0].onStart?.();
+    if (!plan || move || mode === 'walk') return;
+    const st = standOf(zoneId), p = nearestFree(grid, st.pos[0], st.pos[1], 2.5) || st.pos, pitch = walkPitch(st.pitch);
+    const above = [p[0], 4.6, Math.min(p[1] + 1.8, plan.size.D - 0.35)];
+    const fast = reducedMotion() ? 0.05 : 1;
     onMode?.('entering');
+    startMove([
+      { t: 0, p: camera.position.toArray(), l: controls.target.toArray(), f: camera.fov },
+      { t: 1.9 * fast, p: above, l: [p[0] - Math.sin(st.yaw) * 2.5, 0.4, p[1] - Math.cos(st.yaw) * 2.5], f: 52 },
+      { t: 3.7 * fast, p: [p[0], HOME.EYE, p[1]], l: ahead(p[0], p[1], st.yaw, pitch, 4), f: walkFov() },
+    ], {
+      onTick: (t, k) => { if (k.p[1] < 3.3) setInside(true); if (k.p[1] < 2.7) setDetails(true); },
+      done: () => { setInside(true); setDetails(true); mode = 'walk'; Object.assign(walk, { x: p[0], z: p[1], yaw: st.yaw, pitch, gyaw: st.yaw, gpitch: pitch, glide: null }); look(); emitWalk(); onMode?.('walk'); },
+    });
   }
   function exit() {
-    if (tourToken % 2) { tourToken++; walk.turnRate = 3; onTourEnd?.(); }
-    if (!plan || trans || mode !== 'walk') return;
-    walk.path = null; walk.keys.clear(); setGyro(false);
-    const up = new THREE.Vector3(walk.x, 5.2, walk.z), v = fitDoll();
-    const qUp = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(up, new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 2, 0.4, walk.z - Math.cos(walk.yaw) * 2), camera.up));
-    const qEnd = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(v.pos, v.t, camera.up));
-    const fast = reducedMotion();
-    trans = { steps: [
-      { dur: fast ? 1 : 900, fromP: camera.position.clone(), toP: up, fromQ: camera.quaternion.clone(), toQ: qUp, fromF: camera.fov, toF: DOLL_FOV },
-      { dur: fast ? 1 : 1300, fromP: up, toP: v.pos, fromQ: qUp, toQ: qEnd, fromF: DOLL_FOV, toF: DOLL_FOV, onStart: () => { mode = 'doll'; camera.near = 0.5; camera.updateProjectionMatrix(); setVisibility('doll'); } },
-    ], i: 0, start: performance.now(), done: () => { mode = 'doll'; dollHome = v; setDollCamera(v); controls.enabled = true; swaying = false; onMode?.('doll'); } };
+    stopTour(true);
+    if (!plan || move || mode !== 'walk') return;
+    walk.glide = null; walk.keys.clear(); setGyro(false);
+    const v = fitDoll(), { x, z, yaw } = walk, D = plan.size.D, fast = reducedMotion() ? 0.05 : 1;
     onMode?.('leaving');
-  }
-  function stepTrans(now) {
-    const s = trans.steps[trans.i], k = Math.min(1, (now - trans.start) / s.dur), e = ease(k);
-    camera.position.lerpVectors(s.fromP, s.toP, e);
-    camera.quaternion.slerpQuaternions(s.fromQ, s.toQ, e);
-    camera.fov = mix(s.fromF, s.toF, e); camera.updateProjectionMatrix();
-    if (mode === 'doll') updateCutaway();
-    if (k === 1) {
-      trans.i++; trans.start = now;
-      if (trans.i < trans.steps.length) trans.steps[trans.i].onStart?.();
-      else { const d = trans.done; trans = null; d(); }
-    }
+    startMove([
+      { t: 0, p: camera.position.toArray(), l: ahead(x, z, yaw, walk.pitch, 3), f: camera.fov },
+      { t: 1.3 * fast, p: [x, 2.15, Math.min(z + 0.25, D - 0.3)], l: [x - Math.sin(yaw) * 1.6, 0.2, z - Math.cos(yaw) * 1.6], f: 60 },
+      { t: 3.0 * fast, p: [x, 5.2, Math.min(z + 1.6, D - 0.3)], l: [x - Math.sin(yaw) * 2, 0, z - Math.cos(yaw) * 2], f: 48 },
+      { t: 5.0 * fast, p: v.pos.toArray(), l: v.t.toArray(), f: DOLL_FOV },
+    ], {
+      onTick: (t, k) => { if (k.p[1] > 2.3) setDetails(false); if (k.p[1] > 3.0) { setInside(false); mode = 'doll'; } },
+      done: () => { setDetails(false); setInside(false); mode = 'doll'; dollHome = v; setDollCamera(v); controls.enabled = true; onMode?.('doll'); },
+    });
   }
 
-  /** Walk to a floor point along the shortest free path. */
-  function walkTo(x, z) {
+  /** Glide to a floor point along the shortest free path, rounded at the turns, at a calm pace. */
+  function glideTo(x, z, { endYaw = null, endPitch = null, vmax = 0.85 } = {}) {
     if (mode !== 'walk' || !grid) return false;
-    const path = findPath(grid, [walk.x, walk.z], [x, z]);
-    if (!path || path.length < 2) return false;
-    walk.path = path; walk.leg = 1; walk.speed = 0; walk.turnTo = null;
-    walk.turning = path.length > 2; // going around something: face the way you walk
+    const raw = findPath(grid, [walk.x, walk.z], [x, z]);
+    if (!raw || raw.length < 2) return false;
+    let pts = chaikin(raw, 3);
+    for (let i = 0; i < pts.length - 1; i++) if (!lineFree(grid, pts[i], pts[i + 1])) { pts = raw; break; } // rounding may not cut into furniture
+    const path = polyPath(pts);
+    if (path.length < 0.05 && endYaw == null) return false;
+    const prof = glideProfile(path.length, endYaw != null ? Math.min(1.6, Math.max(0.9, path.length / 5)) : vmax);
+    walk.glide = { path, prof, start: performance.now(), yaw0: walk.gyaw, pitch0: walk.gpitch, endYaw, endPitch, turn: true };
     invalidate(); return true;
   }
-  function stepWalk(dt) {
+  function stepWalk(dt, now) {
     let moved = false;
-    if (walk.path) {
-      const to = walk.path[walk.leg], dx = to[0] - walk.x, dz = to[1] - walk.z, dist = Math.hypot(dx, dz);
-      let remaining = dist;
-      for (let i = walk.leg + 1; i < walk.path.length; i++) remaining += Math.hypot(walk.path[i][0] - walk.path[i - 1][0], walk.path[i][1] - walk.path[i - 1][1]);
-      const vmax = 1.5, target = Math.min(vmax, Math.max(0.25, remaining * 2.2));
-      walk.speed = Math.min(target, walk.speed + dt * 2.6);
-      const step = Math.min(dist, walk.speed * dt);
-      if (dist > 1e-4) { walk.x += (dx / dist) * step; walk.z += (dz / dist) * step; }
-      if (walk.turning && dist > 0.05) turnToward(Math.atan2(-dx, -dz), dt * 2.4);
-      if (dist - step < 1e-3) { walk.leg++; if (walk.leg >= walk.path.length) { walk.path = null; } }
+    const g = walk.glide;
+    if (g) {
+      const t = (now - g.start) / 1000, s = g.prof.s(t), L = g.path.length, u = L > 0 ? s / L : Math.min(1, t / g.prof.T);
+      [walk.x, walk.z] = g.path.at(s);
+      if (g.turn) { // face the way you walk, then settle on the room's view at the end
+        const head = L > 0.3 ? g.path.heading(Math.min(L, s + 0.9)) : g.yaw0;
+        let yaw = g.yaw0 + Math.atan2(Math.sin(head - g.yaw0), Math.cos(head - g.yaw0)) * smoothstep(0.02, 0.4, u);
+        let pitch = g.pitch0 + (-0.06 - g.pitch0) * smoothstep(0.02, 0.4, u);
+        if (g.endYaw != null) { const k = smoothstep(0.55, 1, u); yaw += Math.atan2(Math.sin(g.endYaw - yaw), Math.cos(g.endYaw - yaw)) * k; pitch += ((g.endPitch ?? -0.06) - pitch) * k; }
+        walk.gyaw = yaw; walk.gpitch = pitch;
+      }
+      if (t >= g.prof.T) walk.glide = null;
       moved = true;
     }
-    if (walk.keys.size) {
-      const k = walk.keys, run = k.has('shift') ? 2.2 : 1.3, f = (k.has('w') || k.has('up') ? 1 : 0) - (k.has('s') || k.has('down') ? 1 : 0);
-      const sd = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0), turn = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0);
-      if (turn) { walk.yaw += turn * dt * 1.7; moved = true; }
-      if (f || sd) {
-        walk.path = null;
-        const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), rx = Math.cos(walk.yaw), rz = -Math.sin(walk.yaw);
-        let mx = (fx * f + rx * sd), mz = (fz * f + rz * sd); const n = Math.hypot(mx, mz) || 1; mx *= (run * dt) / n; mz *= (run * dt) / n;
-        [walk.x, walk.z] = moveWithCollision(grid, [walk.x, walk.z], [mx, mz]); moved = true;
-      }
-    }
-    if (walk.turnTo != null) { if (turnToward(walk.turnTo, dt * walk.turnRate)) walk.turnTo = null; moved = true; }
+    // keys: speed eases in and out instead of starting and stopping dead
+    const k = walk.keys, run = k.has('shift') ? 1.9 : 1.1;
+    const f = (k.has('w') || k.has('up') ? 1 : 0) - (k.has('s') || k.has('down') ? 1 : 0), sd = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0), turn = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0);
+    if (f || sd) walk.glide = null;
+    if (turn) { walk.gyaw += turn * dt * 1.3; moved = true; }
+    const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), rx = Math.cos(walk.yaw), rz = -Math.sin(walk.yaw);
+    let tx = fx * f + rx * sd, tz = fz * f + rz * sd; const n = Math.hypot(tx, tz); if (n) { tx *= run / n; tz *= run / n; }
+    walk.vel[0] = damp(walk.vel[0], tx, 5, dt); walk.vel[1] = damp(walk.vel[1], tz, 5, dt);
+    if (Math.hypot(...walk.vel) > 0.01) { [walk.x, walk.z] = moveWithCollision(grid, [walk.x, walk.z], [walk.vel[0] * dt, walk.vel[1] * dt]); moved = true; }
+    // the view eases toward where the visitor is looking
+    const ny = dampAngle(walk.yaw, walk.gyaw, walk.gyro ? 14 : 8, dt), np = damp(walk.pitch, walk.gpitch, walk.gyro ? 14 : 8, dt);
+    if (Math.abs(ny - walk.yaw) > 1e-5 || Math.abs(np - walk.pitch) > 1e-5) { walk.yaw = ny; walk.pitch = np; moved = true; }
     if (moved) { camera.position.set(walk.x, HOME.EYE, walk.z); look(); emitWalk(); }
     return moved;
   }
-  function turnToward(yaw, maxStep) {
-    let d = yaw - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    if (Math.abs(d) <= maxStep) { walk.yaw = yaw; return true; }
-    walk.yaw += Math.sign(d) * maxStep; return false;
-  }
 
-  // ---- guided tour: dive in, walk kitchen → living room → closet, look around each, rise back out ----
-  function stopTour() { if (tourToken % 2) { tourToken++; walk.path = null; walk.turnTo = null; walk.turnRate = 3; onTourEnd?.(); } }
-  async function tour({ onStep, onEnd } = {}) {
-    if (!plan || tourToken % 2) return;
-    const my = ++tourToken; onTourEnd = onEnd; // odd = running
-    const alive = () => my === tourToken;
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const until = async (fn, max = 25000) => { const t0 = performance.now(); while (alive() && !fn() && performance.now() - t0 < max) await wait(80); };
-    if (mode !== 'walk') { enter(); await until(() => mode === 'walk' && !trans); }
-    for (const id of ['kitchen', 'living', 'closet']) {
-      if (!alive()) return;
-      const st = plan.zones.find((q) => q.id === id).stand;
-      onStep?.(id);
-      if (walkTo(st.pos[0], st.pos[1])) { walk.turning = true; await until(() => !walk.path); }
-      walk.turnRate = 1.6; walk.turnTo = st.yaw; walk.pitch = walkPitch(st.pitch); look(); await until(() => walk.turnTo == null);
-      walk.turnRate = 0.55;
-      for (const d of [0.5, -0.5, 0]) { walk.turnTo = st.yaw + d; await until(() => walk.turnTo == null); await wait(350); }
-      walk.turnRate = 3;
+  // ---- the film: a drone establishing shot, a glide in over the dining table, the kitchen, the living room,
+  // through the closet door, and a rise back out. Any touch hands the camera back to the visitor where it is.
+  function stopTour(quiet = false) {
+    if (!film) return;
+    film = null; move = null;
+    const p = camera.position;
+    if (isInside(p.toArray())) {
+      const q = nearestFree(grid, p.x, p.z, 2) || [p.x, p.z], e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      setInside(true); setDetails(true); mode = 'walk';
+      Object.assign(walk, { x: q[0], z: q[1], yaw: e.y, pitch: e.x, gyaw: e.y, gpitch: e.x, glide: null });
+      camera.fov = walkFov(); camera.updateProjectionMatrix(); look(); emitWalk(); onMode?.('walk');
+    } else {
+      setDetails(false); setInside(false); mode = 'doll';
+      controls.target.set(plan.size.W / 2, 0.4, plan.size.D / 2); camera.fov = DOLL_FOV; camera.updateProjectionMatrix(); controls.enabled = true; controls.update(); onMode?.('doll');
     }
-    if (!alive()) return;
-    tourToken++; exit(); onEnd?.();
+    if (!quiet) onTourEnd?.();
+  }
+  function filmKeys() {
+    const { W, D } = plan.size, C = [W / 2, 0.6, D / 2], [kz, lz, cz] = plan.zones, R = (dollHome || fitDoll()).dist;
+    const s = lz.spec.sofa, tvX = lz.ox + 0.3 + lz.spec.tv.x, door = plan.walls.find((w) => w.id === 'partition').openings[0];
+    const isl = cz.spec.island, ix = cz.ox + (isl ? isl.x : 2.6), iz = isl ? isl.z : 2.4, doorZ = (door.from + door.to) / 2;
+    const orbit = (az, el, r) => [C[0] + Math.sin(az) * Math.cos(el) * r, C[1] + Math.sin(el) * r, C[2] + Math.cos(az) * Math.cos(el) * r];
+    const from = mode === 'walk' ? ahead(walk.x, walk.z, walk.yaw, walk.pitch, 3) : controls.target.toArray();
+    const start = mode === 'walk' ? [{ t: 0, p: camera.position.toArray(), l: from, f: camera.fov }, { t: 3, p: [walk.x, 5.4, Math.min(walk.z + 1.2, D - 0.3)], l: C, f: 46 }] : [{ t: 0, p: camera.position.toArray(), l: from, f: camera.fov }];
+    const o = start[start.length - 1].t;
+    // a peninsula has lamps hanging over it: swing around its end instead of over it
+    const pen = kz.spec.runs.find((r) => r.role === 'pen'), arcZ = pen ? Math.max(3.4, pen.pos[2] + pen.modules.reduce((a, [, w]) => a + w, 0) + 0.8) : 3.4;
+    // tall phone screens: a wider lens inside, or rooms are cropped to a sliver
+    const lens = (k) => (camera.aspect < 0.8 && k.f != null && k.f > 45 ? { ...k, f: Math.min(82, k.f * 1.24) } : k);
+    return [...start,
+      { t: o + 4, p: orbit(0.15, 0.62, R * 0.95), l: C, f: DOLL_FOV },
+      { t: o + 8, p: orbit(-0.35, 0.52, R * 0.8), l: C },
+      { t: o + 12, p: [4.45, 3.3, D + 2.6], l: [2.6, 0.9, D / 2], f: 50, room: 'kitchen' }, // in over the solid wall, clear of the curtains
+      { t: o + 16, p: [4.3, 2.05, D - 0.55], l: [2.3, 1.0, 2.6], f: 62 },
+      { t: o + 21, p: [4.75, 1.55, Math.max(D - 2.95, arcZ + 0.3)], l: [1.7, 1.05, 1.3], f: 64 },
+      { t: o + 26.5, p: [5.35, 1.55, arcZ], l: [2.2, 1.0, 2.2] },
+      { t: o + 32.5, p: [Math.min(lz.x1 - 1.2, tvX + 1.7), 1.6, D - 0.85], l: [tvX - 0.3, 1.1, 0.3], room: 'living' },
+      { t: o + 38, p: [tvX + 0.5, 1.5, s.z + 0.95], l: [tvX, 1.2, 0] },
+      { t: o + 43, p: [lz.x1 - 0.6, 1.58, doorZ], l: [cz.x0 + 2.0, 1.35, doorZ - 0.6] },
+      { t: o + 46.5, p: [cz.x0 + 0.85, 1.58, doorZ - 0.1], l: [cz.x0 + 3.0, 1.25, 2.4], room: 'closet' },
+      { t: o + 52, p: [cz.x0 + 3.5, 1.58, D - 1.3], l: [cz.x0 + 1.6, 1.15, 1.2] },
+      { t: o + 57, p: [cz.x1 - 0.95, 1.6, 3.5], l: [ix - 0.6, 1.1, 1.6] },
+      { t: o + 60.5, p: [cz.x1 - 1.6, 2.2, 4.3], l: [ix, 0.4, iz] },
+      { t: o + 64.5, p: [(cz.x0 + cz.x1) / 2, 6.2, D + 1.8], l: C, f: 46 },
+      { t: o + 69.5, p: fitDoll().pos.toArray(), l: fitDoll().t.toArray(), f: DOLL_FOV },
+    ].map(lens);
+  }
+  async function tour({ onStep, onEnd } = {}) {
+    if (!plan || film) return;
+    if (move) move = null;
+    walk.glide = null; walk.keys.clear(); setGyro(false);
+    const keys = filmKeys(), rooms = keys.filter((k) => k.room);
+    film = { onStep }; onTourEnd = onEnd; let next = 0;
+    onMode?.('film');
+    startMove(keys, {
+      onTick: (t, k) => {
+        if (next < rooms.length && t >= rooms[next].t - 1.5) onStep?.(rooms[next++].room);
+        const inNow = isInside(k.p);
+        if (k.p[1] < 2.7) setDetails(true); else if (!inNow) setDetails(false);
+        if (inNow) setInside(true); else if (k.p[1] > 2.95 || k.p[2] > plan.size.D + 0.2) setInside(false);
+        mode = inside ? 'walk' : 'doll';
+      },
+      done: () => { film = null; setDetails(false); setInside(false); mode = 'doll'; dollHome = fitDoll(); setDollCamera(dollHome); controls.enabled = true; swaying = true; onMode?.('doll'); onEnd?.(); },
+    });
+  }
+  /** Show the film's frame at time t (s), without playing it: for checking shots. */
+  let previewTrack = null;
+  function previewFilm(t) {
+    previewTrack ??= track(filmKeys()); // one film for every preview: it starts from where the camera was at the first call
+    return shot(previewTrack(t));
+  }
+  /** One still from anywhere: { p: position, l: look-at, f: field of view }. */
+  function shot(k) {
+    const inNow = isInside(k.p);
+    setDetails(k.p[1] < 2.7 || inNow); setInside(inNow); mode = inNow ? 'walk' : 'doll';
+    camera.position.set(...k.p); camera.lookAt(k.l[0], k.l[1], k.l[2]); camera.fov = k.f; camera.updateProjectionMatrix();
+    if (!inNow) updateCutaway(true);
+    controls.enabled = false; swaying = false; render(); return { p: k.p, inside: inNow };
+  }
+  /** For tests: film samples that would pass through something at head height, 1.25-2.1 m (door heads at 2.15 pass over). Should be none. */
+  function filmClearance() {
+    const { W, D } = plan.size, g = makeGrid({ x0: -0.4, z0: -0.4, x1: W + 0.4, z1: D + 0.4, cell: 0.08 }), b = new THREE.Box3();
+    apt.group.traverse((o) => { if (!o.isMesh || !o.geometry || o.parent?.name?.startsWith('stub-')) return; b.setFromObject(o); if (b.max.y < 1.25 || b.min.y > 2.1 || b.max.x - b.min.x > W) return; blockRect(g, b.min.x, b.min.z, b.max.x, b.max.z); });
+    const gi = inflate(g, 0.15), tr = track(filmKeys()), bad = [];
+    for (let t = 0; t <= tr.duration; t += 0.05) { const k = tr(t); if (isInside(k.p) && !isFree(gi, k.p[0], k.p[2])) bad.push({ t: +t.toFixed(2), p: k.p.map((v) => +v.toFixed(2)) }); }
+    return { duration: tr.duration, bad };
   }
 
   // ---- pointer: drag to look, click/tap to walk, hover shows where you would step ----
@@ -370,20 +445,21 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   let down = null, lastHover = 0;
   canvas.addEventListener('pointerdown', (e) => {
     stopTour();
-    if (mode !== 'walk' || trans) return;
+    if (mode !== 'walk' || move) return;
     down = { lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, id: e.pointerId };
     canvas.setPointerCapture?.(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (mode !== 'walk' || trans) return;
+    if (mode !== 'walk' || move) return;
     if (down && down.id === e.pointerId) {
       const dx = e.clientX - down.lx, dy = e.clientY - down.ly; down.lx = e.clientX; down.ly = e.clientY; // movementX is missing on some phones
       down.moved += Math.abs(dx) + Math.abs(dy);
       if (down.moved > 4) {
         const k = 0.0034 * (camera.fov / 66);
-        walk.yaw += dx * k; walk.pitch = Math.max(-1.25, Math.min(1.1, walk.pitch + dy * k));
+        walk.gyaw += dx * k; walk.gpitch = Math.max(-1.25, Math.min(1.1, walk.gpitch + dy * k));
         if (walk.gyro) walk.gyro.yawOffset += dx * k;
-        walk.turnTo = null; look(); emitWalk(); invalidate();
+        if (walk.glide) walk.glide.turn = false; // the visitor is looking around: the glide stops steering the view
+        invalidate();
       }
       cursor.visible = false;
     } else if (e.pointerType === 'mouse' && performance.now() - lastHover > 40) {
@@ -396,7 +472,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const endDrag = (e) => {
     if (!down || down.id !== e.pointerId) return;
     const click = down.moved <= 6 && performance.now() - down.t < 600; down = null;
-    if (click && mode === 'walk' && !trans) { const p = floorHit(e.clientX, e.clientY); if (p && walkTo(p.x, p.z)) pulse(p); }
+    if (click && mode === 'walk' && !move) { const p = floorHit(e.clientX, e.clientY); if (p && glideTo(p.x, p.z)) pulse(p); }
   };
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', () => { down = null; });
   canvas.addEventListener('pointerleave', () => { if (cursor.visible) { cursor.visible = false; invalidate(); } });
@@ -413,9 +489,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const KEYMAP = { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', w: 'w', a: 'a', s: 's', d: 'd', shift: 'shift' };
   const typing = (e) => /input|textarea|select/i.test(e.target?.tagName || '');
   const onKey = (e, on) => {
-    if (mode !== 'walk' || typing(e)) return;
+    if (typing(e)) return;
     const k = KEYMAP[e.key.toLowerCase()]; if (!k) return;
-    stopTour();
+    if (on) stopTour();
+    if (mode !== 'walk') return;
     e.preventDefault(); if (on) walk.keys.add(k); else walk.keys.delete(k); invalidate();
   };
   const kd = (e) => onKey(e, true), ku = (e) => onKey(e, false), blur = () => walk.keys.clear();
@@ -429,9 +506,9 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     eu.set(e.beta * D2R, e.alpha * D2R, -e.gamma * D2R, 'YXZ');
     qd.setFromEuler(eu).multiply(qBack).multiply(qo.setFromAxisAngle(zee, -orient));
     eu.setFromQuaternion(qd, 'YXZ');
-    if (walk.gyro.yawOffset == null) walk.gyro.yawOffset = walk.yaw - eu.y;
-    walk.yaw = eu.y + walk.gyro.yawOffset; walk.pitch = Math.max(-1.25, Math.min(1.1, eu.x));
-    look(); emitWalk(); invalidate();
+    if (walk.gyro.yawOffset == null) walk.gyro.yawOffset = walk.gyaw - eu.y;
+    walk.gyaw = eu.y + walk.gyro.yawOffset; walk.gpitch = Math.max(-1.25, Math.min(1.1, eu.x));
+    invalidate();
   }
   async function setGyro(on) {
     if (!on) { if (walk.gyro) { window.removeEventListener('deviceorientation', onOrient); walk.gyro = null; } return false; }
@@ -445,9 +522,9 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
     renderer.setSize(w, h, false); composer?.setPixelRatio(pixelRatio); composer?.setSize(w, h);
     camera.aspect = w / h;
-    if (mode === 'walk' && !trans) camera.fov = walkFov();
+    if (mode === 'walk' && !move) camera.fov = walkFov();
     camera.updateProjectionMatrix();
-    if (plan && mode === 'doll' && !trans && !introAnim && swaying) { dollHome = fitDoll(); setDollCamera(dollHome); }
+    if (plan && mode === 'doll' && !move && swaying) { dollHome = fitDoll(); setDollCamera(dollHome); }
     invalidate();
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas);
@@ -459,17 +536,11 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now; // slow devices still walk at real speed (walls are far thicker than one step)
     if (!running || compiling || !plan) return;
     if (lightTween) { const k = Math.min(1, (now - lightTween.start) / lightTween.dur); light = { eve: mix(lightTween.from, lightTween.to, ease(k)) }; applyMood(); if (k === 1) lightTween = null; }
-    if (introAnim) {
-      const k = Math.min(1, (now - introAnim.start) / introAnim.dur), e = ease(k), kw = easeOut(Math.min(1, (now - introAnim.start) / 1500));
-      camera.position.lerpVectors(introAnim.from, introAnim.to, e); camera.lookAt(dollHome.t); controls.target.copy(dollHome.t);
-      for (const o of apt.group.children) if (o.name?.startsWith('wall-') || o.name?.startsWith('stub-')) o.scale.y = 0.02 + 0.98 * kw;
-      renderer.shadowMap.needsUpdate = true; updateCutaway(); dirty = true;
-      if (k === 1) { introAnim = null; swayFrom = now; controls.update(); }
-    } else if (trans) { stepTrans(now); dirty = true; }
-    else if (mode === 'walk') { if (stepWalk(dt)) dirty = true; }
+    if (move) { stepMove(now); dirty = true; }
+    else if (mode === 'walk') { if (stepWalk(dt, now)) dirty = true; }
     else if (swaying && dollHome) {
       const t = (now - swayFrom) / 1000, off = dollHome.pos.clone().sub(dollHome.t);
-      const r = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z) + Math.sin(t * 0.18) * 0.14;
+      const r = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z) + Math.sin(t * 0.12) * 0.13; // a slow drone drift
       camera.position.set(dollHome.t.x + Math.sin(a0) * r, dollHome.t.y + off.y, dollHome.t.z + Math.cos(a0) * r); camera.lookAt(dollHome.t); controls.target.copy(dollHome.t);
       updateCutaway(); dirty = true;
     } else { controls.update(); updateCutaway(); }
@@ -487,28 +558,30 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     ready,
     /** designs: { kitchen, wardrobe, tv } (resolved). */
     setDesigns(designs) { build(designs); },
-    enter, exit, walkTo, tour, stopTour,
-    get touring() { return tourToken % 2 === 1; },
-    get mode() { return trans ? 'moving' : mode; },
+    enter, exit, tour, stopTour: () => stopTour(),
+    walkTo: (x, z) => glideTo(x, z),
+    get touring() { return !!film; },
+    get mode() { return move ? 'moving' : mode; },
+    get inside() { return inside; },
+    get cameraPos() { return camera.position.toArray(); },
+    filmClearance, previewFilm, shot,
     get plan() { return plan; },
-    /** Jump straight to a room's standing point (walk mode). */
-    jumpTo(id) { const z = plan?.zones.find((q) => q.id === id); if (z && mode === 'walk') placeAt(z.stand); },
+    /** Glide to a room's standing point and settle on its view (walk mode). */
+    jumpTo(id) { const z = plan?.zones.find((q) => q.id === id); if (z && mode === 'walk' && !move) glideTo(z.stand.pos[0], z.stand.pos[1], { endYaw: z.stand.yaw, endPitch: walkPitch(z.stand.pitch) }); },
     /** Doll view: move closer to one room, keeping the angle. */
     focus(id) {
-      const z = plan?.zones.find((q) => q.id === id); if (!z || mode !== 'doll' || trans) return;
-      swaying = false; introAnim = null;
+      const z = plan?.zones.find((q) => q.id === id); if (!z || mode !== 'doll' || move) return;
       const off = camera.position.clone().sub(controls.target).normalize(), t = new THREE.Vector3((z.x0 + z.x1) / 2, 0.4, plan.size.D / 2);
       const pos = t.clone().addScaledVector(off, dollHome.dist * 0.5);
-      trans = { steps: [{ dur: 900, fromP: camera.position.clone(), toP: pos, fromQ: camera.quaternion.clone(), toQ: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, t, camera.up)), fromF: camera.fov, toF: DOLL_FOV }],
-        i: 0, start: performance.now(), done: () => { controls.target.copy(t); controls.update(); } };
+      startMove([{ t: 0, p: camera.position.toArray(), l: controls.target.toArray(), f: camera.fov }, { t: 1.8, p: pos.toArray(), l: t.toArray(), f: DOLL_FOV }], { done: () => { controls.target.copy(t); controls.enabled = true; controls.update(); } });
     },
-    home() { if (mode === 'doll' && !trans) { dollHome = fitDoll(); const v = dollHome; trans = { steps: [{ dur: 900, fromP: camera.position.clone(), toP: v.pos, fromQ: camera.quaternion.clone(), toQ: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(v.pos, v.t, camera.up)), fromF: camera.fov, toF: DOLL_FOV }], i: 0, start: performance.now(), done: () => { setDollCamera(v); swaying = true; } }; } },
+    home() { if (mode === 'doll' && !move) { dollHome = fitDoll(); const v = dollHome; startMove([{ t: 0, p: camera.position.toArray(), l: controls.target.toArray(), f: camera.fov }, { t: 1.8, p: v.pos.toArray(), l: v.t.toArray(), f: DOLL_FOV }], { done: () => { setDollCamera(v); controls.enabled = true; swaying = true; } }); } },
     setMood(m, animate = true) { const to = m === 'evening' ? 1 : 0; if (animate && !reducedMotion()) lightTween = { from: light.eve, to, start: performance.now(), dur: 1200 }; else { light = { eve: to }; applyMood(); } },
     get moodName() { return (lightTween ? lightTween.to : light.eve) > 0.5 ? 'evening' : 'day'; },
     setGyro,
     /** For the mini-map: room bands and the walls/furniture grid (unpadded). */
     mapData() { return plan && rawGrid ? { W: plan.size.W, D: plan.size.D, zones: plan.zones.map((z) => ({ id: z.id, nameAr: z.nameAr, x0: z.x0, x1: z.x1 })), walls: plan.walls, grid: rawGrid } : null; },
-    get position() { return { x: walk.x, z: walk.z, yaw: walk.yaw, walking: !!walk.path }; },
+    get position() { return { x: walk.x, z: walk.z, yaw: walk.yaw, walking: !!walk.glide }; },
     /** Screen position (CSS px, from the canvas' top left) of a world point; null when behind the camera. */
     project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight }; },
     snapshot() { render(); return canvas.toDataURL('image/jpeg', 0.92); },

@@ -6,8 +6,9 @@ import * as THREE from '/vendor/three.module.min.js';
 import { box, mesh, planeGeo, circleGeo, torGeo, cylGeo } from './kit.js';
 import { buildRun, H } from './builders.js';
 import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './wardrobe.js';
-import { buildTvRun, buildLivingRoom } from './tvunit.js';
+import { buildTvRun } from './tvunit.js';
 import { pendant, linearPendant, floorPlant, smallPlant } from './decor.js';
+import { furnishMats, sofa, armchair, coffeeTables, sideTableLamp, diningSet, rug, curtains, artwork, ceilingPanel, entranceConsole, vanity } from './furnish.js';
 import { HOME } from './homeplan.js';
 
 const STUB = 0.22; // cut-away wall height
@@ -42,7 +43,7 @@ export function buildApartment(plan, pal) {
     trim: S({ color: '#f4f2ee', roughness: 0.55 }),
     door: S({ color: '#efece6', roughness: 0.5 }),
     // ceilings get no direct light (the key comes from above): a little glow stands in for the light bounced off the floor
-    ceiling: S({ color: '#f6f4ef', roughness: 0.95, emissive: '#f4f0e9', emissiveIntensity: 0.32 }),
+    ceiling: S({ color: '#f6f4ef', roughness: 0.95, emissive: '#f4f0e9', emissiveIntensity: 0.45 }),
   };
   const dollHidden = [], outer = [];
   const P = { kitchen: pal.kitchen, living: pal.living, closet: pal.closet };
@@ -100,8 +101,9 @@ export function buildApartment(plan, pal) {
     if (caps) for (const p of pieces.filter((q) => q.y1 === top)) placeBox(parent, wall, { ...p, y0: top, y1: top + 0.025 }, wall.t + 0.004, wall.at, shell.cap, { shadow: false });
   }
 
+  const wallGroup = {};
   for (const wall of plan.walls) {
-    const full = new THREE.Group(); full.name = 'wall-' + wall.id;
+    const full = new THREE.Group(); full.name = 'wall-' + wall.id; wallGroup[wall.id] = full;
     buildWall(wall, C, full);
     g.add(full);
     if (wall.normal) {
@@ -189,7 +191,6 @@ export function buildApartment(plan, pal) {
       if (spec.island) zg.add(buildWardrobeIsland(Pz, spec.island));
       if (spec.mirror) zg.add(buildMirror(Pz, spec.mirror.z));
     }
-    if (z.id === 'living' && spec.sofa) zg.add(buildLivingRoom(Pz, { ...spec.sofa, lampSide: 1 })); // lamp toward the entrance, out of the open-plan view
     if (spec.pendants) {
       const { line, a, len } = spec.pendants, type = Pz.st.pendant;
       const at = (f) => (line === 'x' ? [a[0] + len * f, a[1]] : [a[0], a[1] + len * f]);
@@ -202,12 +203,73 @@ export function buildApartment(plan, pal) {
     }
     if (spec.plant) floorPlant(zg, Pz, spec.plant[0], spec.plant[1]);
   }
+  // ---- furnishing: the living room, a dining table in front of the kitchen, the closet's dressing corner ----
+  const [kz, lz, cz] = plan.zones, zg = (id) => g.getObjectByName('room-' + id), glow = [];
+  for (const P_ of Object.values(P)) { const fm = furnishMats(P_); glow.push(fm); }
+  { // living room around the sofa (zone coordinates)
+    const s = lz.spec.sofa, L = zg('living'), Pl = P.living, wIn = lz.x1 - lz.ox;
+    rug(L, Pl, { x: s.x, z: s.z - 1.05, w: 3.8, d: 3.0, kind: 'living', seed: 5 });
+    sofa(L, Pl, { x: s.x, z: s.z, len: Math.min(2.5, s.len + 0.1) });
+    coffeeTables(L, Pl, { x: s.x - 0.25, z: s.z - 1.4 });
+    armchair(L, Pl, { x: Math.max(0.55, s.x - 1.85), z: s.z - 1.45, rotY: -Math.PI / 2 + 0.38 });
+    armchair(L, Pl, { x: Math.min(wIn - 0.55, s.x + 1.85), z: s.z - 1.45, rotY: Math.PI / 2 - 0.38 });
+    sideTableLamp(L, Pl, { x: s.x - s.len / 2 - 0.42, z: s.z + 0.1 });
+    sideTableLamp(L, Pl, { x: s.x + s.len / 2 + 0.42, z: s.z + 0.1 });
+    artwork(L, Pl, { x: wIn - 0.002, y: 1.62, z: s.z - 1.4, w: 1.5, h: 1.05, rotY: -Math.PI / 2, seed: 6, palette: ['#c48a5c', '#e7d9c4', '#7c8a74', '#3a3a38'], frame: 'oak', style: 'horizon' });
+    dollHidden.push(ceilingPanel(L, Pl, { x: s.x, z: s.z - 1.35, w: 3.3, d: 2.4 }));
+  }
+  { // dining for six in front of the kitchen, on its own rug, with art beside it
+    const K = zg('kitchen'), Pk = P.kitchen, dz = D - 1.75;
+    rug(K, Pk, { x: 2.75, z: dz, w: 3.1, d: 2.4, kind: 'dining', seed: 7 });
+    diningSet(K, Pk, { x: 2.75, z: dz });
+    artwork(wallGroup.left, Pk, { x: 0.002, y: 1.62, z: Math.max(5.2, D - 1.75), w: 0.85, h: 1.15, rotY: Math.PI / 2, seed: 4, palette: ['#b5653f', '#d9c3a5', '#5d6b5c', '#c79a6a'], frame: 'black', style: 'arches' });
+  }
+  { // closet: a dressing table with a lit mirror, art, a lit panel over the island
+    const Cg = zg('closet'), Pc = P.closet, wIn = cz.x1 - cz.ox, isl = cz.spec.island;
+    vanity(Cg, wallGroup.right, Pc, { x: wIn - 0.25, z: Math.min(D - 2.4, 4.6), wallAt: W });
+    artwork(wallGroup.right, Pc, { x: W - 0.002, y: 1.62, z: 2.3, w: 0.9, h: 1.2, rotY: -Math.PI / 2, seed: 9, palette: ['#c9a27a', '#e9dccb', '#8e8d8a', '#2f2f2f'], frame: 'brass', style: 'line' });
+    dollHidden.push(ceilingPanel(Cg, Pc, isl ? { x: isl.x, z: isl.z, w: Math.max(2.2, isl.len + 1.0), d: 1.8 } : { x: wIn / 2, z: D / 2, w: 2.6, d: 2.0 }));
+  }
+  { // entrance: console with a round mirror and a runner
+    const ent = plan.walls.find((w) => w.id === 'front').openings.find((o) => o.kind === 'entrance');
+    entranceConsole(g, wallGroup.front, P.living, { x: ent.from - 0.95, z: D - 0.2, wallAt: D, facing: -1 });
+    rug(g, P.living, { x: (ent.from + ent.to) / 2, z: D - 0.95, w: 1.0, d: 1.5, kind: 'runner', seed: 3 });
+  }
+  // curtains on every window but the kitchen sink window
+  for (const wall of plan.walls) for (const o of wall.openings) {
+    if (o.kind !== 'window' || wall.axis !== 'x') continue;
+    const zone = plan.zones.find((q) => (o.from + o.to) / 2 >= q.x0 && (o.from + o.to) / 2 <= q.x1);
+    if (wall.id === 'back' && zone.id === 'kitchen') continue;
+    curtains(wallGroup[wall.id], P[zone.id], wall.id === 'back' ? { from: o.from, to: o.to, at: 0, facing: 1 } : { from: o.from, to: o.to, at: D, facing: -1 });
+  }
+
+  // ---- soft contact shadows: where walls meet floor and ceiling, and under the furniture (drawn, not computed: free on any device) ----
+  const inRoom = (axis, at, lo, hi, side, zid, parent) => { // side: +1 when the room lies toward the positive axis
+    const len = hi - lo, mid = (lo + hi) / 2, fw = 0.55, fh = 0.5, m = P[zid].aoFade, o = { shadow: false, receive: false };
+    const spin = axis === 'x' ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2), off = at + side * fw / 2;
+    mesh(g, planeGeo(len, fw), m, axis === 'x' ? mid : off, 0.0025, axis === 'x' ? off : mid, { ...o, rot: [-Math.PI / 2, 0, spin] });
+    mesh(parent, planeGeo(len, fh), m, axis === 'x' ? mid : at + side * 0.004, C - fh / 2, axis === 'x' ? at + side * 0.004 : mid, { ...o, rot: [0, axis === 'x' ? (side > 0 ? 0 : Math.PI) : side * Math.PI / 2, 0] });
+  };
+  for (const wall of plan.walls) for (const p of wallPieces(wall).filter((q) => q.y0 === 0 && q.y1 === C)) {
+    const parent = wallGroup[wall.id];
+    if (wall.normal) {
+      const side = -(wall.axis === 'x' ? wall.normal[1] : wall.normal[0]);
+      for (const [lo, hi, zid] of paintRanges(wall)) for (const q of clip([p], Math.max(0, lo), Math.min(wall.axis === 'x' ? W : D, hi))) inRoom(wall.axis, wall.at + side * wall.t / 2, q.a0, q.a1, side, zid, parent);
+    } else { inRoom('z', wall.at - wall.t / 2, p.a0, p.a1, -1, 'living', parent); inRoom('z', wall.at + wall.t / 2, p.a0, p.a1, 1, 'closet', parent); }
+  }
+  const contact = (parent, Pz, x, z, w, d, y = 0.0135) => mesh(parent, planeGeo(w, d), Pz.aoBlob, x, y, z, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
+  { const s = lz.spec.sofa, L = zg('living'), Pl = P.living, wIn = lz.x1 - lz.ox;
+    contact(L, Pl, s.x, s.z, s.len + 0.9, 1.7); contact(L, Pl, s.x - 0.25, s.z - 1.4, 0.95, 0.95);
+    for (const cx of [Math.max(0.55, s.x - 1.85), Math.min(wIn - 0.55, s.x + 1.85)]) contact(L, Pl, cx, s.z - 1.45, 1.15, 1.15);
+    contact(zg('kitchen'), P.kitchen, 2.75, D - 1.75, 2.9, 2.2);
+  }
+
   // plants in the free front corners (kept away from doors and walkways: a pot by the closet door would block it)
   floorPlant(g, P.kitchen, 0.45, D - 0.45, 7);
   floorPlant(g, P.closet, plan.zones[2].x1 - 0.45, D - 0.45, 9);
 
   return {
-    group: g, outer, dollHidden, strips, lamps, ceiling: shell.ceiling,
+    group: g, outer, dollHidden, strips, lamps, ceiling: shell.ceiling, glow,
     dispose: () => own.forEach((m) => m.dispose()),
   };
 }

@@ -301,3 +301,82 @@ export function scallopTexture(color = '#ffd9a3') {
   g.putImageData(img, 0, 0);
   return toTex(c, true);
 }
+
+/** Woven upholstery: fine warp/weft threads with slight slub, so fabric reads as fabric up close. */
+export function fabricTexture(base = '#d9d2c5', seed = 3) {
+  return draw(256, 256, (g, w, h) => {
+    const r = rng(seed);
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    // a quiet weave: faint enough that stretching over any cushion never shows stripes, only a soft textile grain
+    for (let y = 0; y < h; y += 2) { g.fillStyle = rgba(r() < 0.5 ? '#ffffff' : '#000000', 0.008 + r() * 0.012); g.fillRect(0, y, w, 1); }
+    for (let x = 0; x < w; x += 2) { g.fillStyle = rgba(r() < 0.5 ? '#ffffff' : '#000000', 0.008 + r() * 0.01); g.fillRect(x, 0, 1, h); }
+    const img = g.getImageData(0, 0, g.canvas.width, g.canvas.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 9; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/**
+ * Area rugs drawn whole (no tiling). kind: 'living' (soft abstract with a border), 'dining' (quiet geometric),
+ * 'runner' (striped entrance runner). Fibre noise everywhere so the pile reads at eye level.
+ */
+export function rugTexture(kind = 'living', seed = 5) {
+  const [W, H] = kind === 'runner' ? [384, 768] : [1024, 768];
+  return draw(W, H, (g, w, h) => {
+    const r = rng(seed);
+    const pal = kind === 'dining' ? ['#d8cfc2', '#b9ab98', '#8a7d6c', '#efe9e0'] : kind === 'runner' ? ['#cdbfa9', '#6f6355', '#efe7da', '#a8957d'] : ['#e7dfd2', '#c9b9a2', '#9b8a73', '#5d5448'];
+    g.fillStyle = pal[0]; g.fillRect(0, 0, w, h);
+    if (kind === 'living') {
+      for (let i = 0; i < 7; i++) { // soft abstract washes
+        g.fillStyle = rgba(pal[1 + (i % 3)], 0.16 + r() * 0.12);
+        g.beginPath(); g.ellipse(w * (0.15 + r() * 0.7), h * (0.2 + r() * 0.6), 90 + r() * 220, 40 + r() * 120, r() * 3, 0, 7); g.fill();
+      }
+      g.strokeStyle = rgba(pal[3], 0.55); g.lineWidth = 3;
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(r() * w * 0.3, r() * h); g.bezierCurveTo(w * 0.4, r() * h, w * 0.6, r() * h, w - r() * w * 0.3, r() * h); g.stroke(); }
+    } else if (kind === 'dining') {
+      g.strokeStyle = rgba(pal[2], 0.35); g.lineWidth = 2;
+      for (let x = 60; x < w - 40; x += 46) for (let y = 60; y < h - 40; y += 46) { g.strokeRect(x, y, 30, 30); }
+    } else {
+      for (let y = 0; y < h; y += 64) { g.fillStyle = rgba(pal[1 + ((y / 64) % 3)], 0.5); g.fillRect(0, y, w, 10); }
+    }
+    // border
+    g.strokeStyle = rgba(pal[kind === 'living' ? 3 : 2], 0.8); g.lineWidth = 10; g.strokeRect(26, 26, w - 52, h - 52);
+    g.strokeStyle = rgba(pal[kind === 'living' ? 2 : 1], 0.6); g.lineWidth = 3; g.strokeRect(46, 46, w - 92, h - 92);
+    // pile
+    const img = g.getImageData(0, 0, g.canvas.width, g.canvas.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 22; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/**
+ * Gallery prints for the whole-home tour. style: 'arches' (layered arches in muted earth tones), 'horizon' (a soft
+ * abstract landscape with a low sun), 'line' (a single fine line drawing on warm paper). Paper grain on all.
+ */
+export function fineArtTexture(style = 'arches', seed = 3, palette = ['#c9a27a', '#e9dccb', '#6f7d6a', '#2f2f2f']) {
+  return draw(640, 820, (g, w, h) => {
+    const r = rng(seed), [a, b, c, d] = palette;
+    g.fillStyle = '#f2ece2'; g.fillRect(0, 0, w, h);
+    if (style === 'arches') {
+      const cx = w * (0.42 + r() * 0.16), base = h * 0.78;
+      [[a, 0.36], [b, 0.29], [c, 0.22], [d, 0.12]].forEach(([col, rad], i) => {
+        g.fillStyle = col; g.globalAlpha = 0.92; const R = w * rad;
+        g.beginPath(); g.moveTo(cx - R, base); g.arc(cx, base - R * 0.2 - i * 6, R, Math.PI, 0); g.lineTo(cx + R, base); g.closePath(); g.fill();
+      });
+      g.globalAlpha = 1; g.fillStyle = a; g.beginPath(); g.arc(w * 0.72, h * 0.24, w * 0.07, 0, 7); g.fill();
+    } else if (style === 'horizon') {
+      const sky = g.createLinearGradient(0, 0, 0, h * 0.62); sky.addColorStop(0, b); sky.addColorStop(1, '#efe4d4'); g.fillStyle = sky; g.fillRect(0, 0, w, h * 0.62);
+      g.fillStyle = a; g.beginPath(); g.arc(w * 0.62, h * 0.5, w * 0.11, 0, 7); g.fill();
+      for (let i = 0; i < 3; i++) { g.fillStyle = [c, d, a][i]; g.globalAlpha = 0.55 + i * 0.15; g.beginPath(); g.moveTo(0, h * (0.58 + i * 0.07)); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * (0.58 + i * 0.07) + Math.sin(x / (90 + i * 30) + seed + i) * (18 - i * 4)); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }
+      g.globalAlpha = 1;
+    } else {
+      g.strokeStyle = d; g.lineWidth = 3.2; g.lineCap = 'round'; g.beginPath();
+      let x = w * 0.2, y = h * 0.75; g.moveTo(x, y);
+      for (let i = 0; i < 7; i++) { const nx = w * (0.15 + r() * 0.7), ny = h * (0.2 + r() * 0.6); g.bezierCurveTo(x + (r() - 0.5) * 260, y - 120, nx + (r() - 0.5) * 260, ny + 120, nx, ny); x = nx; y = ny; }
+      g.stroke(); g.fillStyle = a; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(w * 0.58, h * 0.4, w * 0.16, w * 0.2, 0.4, 0, 7); g.fill(); g.globalAlpha = 1;
+    }
+    const img = g.getImageData(0, 0, g.canvas.width, g.canvas.height), px = img.data; // paper grain
+    for (let i = 0; i < px.length; i += 4) { const n = (r() - 0.5) * 10; px[i] += n; px[i + 1] += n; px[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+  });
+}

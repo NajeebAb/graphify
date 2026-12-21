@@ -8,7 +8,7 @@ import { resolveDesign } from '../designs.js';
 
 export const HOME = {
   ZONE: 5.6, // room width the single-room plans are made for
-  D: 6.4, // depth: the living room needs a walkway behind the sofa
+  D: 7.2, // depth: a walkway behind the sofa, and a dining table in front of the kitchen
   WALL: 0.2, PART: 0.12, // outer wall and partition thickness
   CEIL: 2.75, SILL: 1.1, WIN_TOP: 2.2, WIN_W: 0.86,
   DOOR_W: 1.0, DOOR_H: 2.15, EYE: 1.62,
@@ -16,9 +16,9 @@ export const HOME = {
 
 /** Showroom designs for the rooms the customer has not designed yet: one walnut + black family. */
 export const SHOWROOM = {
-  kitchen: { type: 'kitchen', style: 'modern', layout: 'island', cabinet: 'cb-h13398' },
-  wardrobe: { type: 'wardrobe', wstyle: 'glass', cabinet: 'cb-h13398', wframe: 'black' },
-  tv: { type: 'tv', tvstyle: 'marble' },
+  kitchen: { type: 'kitchen', style: 'modern', layout: 'island', cabinet: 'cb-h13398', floor: 'marble', wall: 'warm-white' },
+  wardrobe: { type: 'wardrobe', wstyle: 'glass', cabinet: 'cb-h13398', wframe: 'black', floor: 'herringbone', wall: 'warm-white' },
+  tv: { type: 'tv', tvstyle: 'marble', wall: 'linen' },
 };
 
 /** { kitchen, wardrobe, tv } from a project's design list (any order, any subset; null = showroom only). */
@@ -49,7 +49,7 @@ export function homePlan({ kitchen, wardrobe, tv }) {
   const [kz, lz, cz] = zones;
   const sofa = t.sofa, tvX = lz.ox + 0.3 + t.tv.x;
   kz.stand = stand(4.3, 4.9, 1.9, 1.0);
-  lz.stand = stand(tvX, Math.min(D - 0.55, sofa.z + 1.05), tvX, 0, 1.3);
+  lz.stand = stand(tvX, Math.min(D - 0.5, sofa.z + 1.6), tvX, 0, 1.2); // behind the sofa, the whole seating area in view
   cz.stand = stand(cx0 + 4.2, 5.0, cx0 + 1.8, 0.8);
 
   // closet door: near the front, clear of a wardrobe run on the partition

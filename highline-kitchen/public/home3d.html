@@ -50,6 +50,8 @@
     <div class="h3d-stage" id="stage">
       <canvas id="c" aria-label="مجسم ثلاثي الأبعاد لبيتك: المطبخ والجلسة وغرفة الملابس"></canvas>
       <div class="h3d-labels" id="labels" aria-hidden="false"></div>
+      <div class="h3d-lb top" aria-hidden="true"></div><div class="h3d-lb bottom" aria-hidden="true"></div>
+      <div class="h3d-caption" id="caption" aria-live="polite"><b></b><span></span></div>
 
       <div class="h3d-intro" id="intro">
         <span class="h3d-kicker"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg>جديد • تجربة 3D</span>
@@ -63,7 +65,7 @@
 
       <div class="h3d-bar" id="bar">
         <button type="button" class="h3d-cta" id="enterBtn"><svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg>ادخل وتجوّل</button>
-        <button type="button" class="h3d-btn" id="tourBtn" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg><span>جولة تلقائية</span></button>
+        <button type="button" class="h3d-btn" id="tourBtn" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg><span>جولة سينمائية</span></button>
         <button type="button" class="h3d-btn" id="exitBtn" hidden><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>شوف من فوق</button>
         <div class="h3d-seg" id="moodSeg" role="group" aria-label="الإضاءة">
           <button type="button" data-mood="day" aria-pressed="true"><svg class="ic"><use href="/img/icons.svg#i-sun"/></svg><span>نهار</span></button>

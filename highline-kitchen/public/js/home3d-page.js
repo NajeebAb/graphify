@@ -95,6 +95,7 @@ function setMode(m) {
   body.dataset.mode = m;
   const walking = m === 'walk';
   $('#enterBtn').hidden = m !== 'doll';
+  if (m === 'film') { rooms.hidden = true; map.hidden = true; hideHint(); return; }
   $('#exitBtn').hidden = !walking;
   rooms.hidden = !walking; map.hidden = !walking;
   $('#gyroBtn').hidden = !(walking && touch && typeof DeviceOrientationEvent !== 'undefined');
@@ -103,6 +104,7 @@ function setMode(m) {
     if (!viewer.touring) showHint(touch ? 'اسحب للتلفّت • المس الأرض للمشي إليها • أو اضغط على الخريطة' : 'اسحب بالماوس للتلفّت • اضغط على الأرض للمشي • أو استخدم <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>');
   } else hideHint();
   if (m !== 'walk') { $('#gyroBtn').setAttribute('aria-pressed', 'false'); }
+  if (m !== 'film' && !viewer?.touring) { tourOff(); caption.classList.remove('on'); }
 }
 function showHint(html) { clearTimeout(hintTimer); hint.innerHTML = html; hint.hidden = false; hint.classList.remove('fade'); hintTimer = setTimeout(() => hint.classList.add('fade'), 6500); }
 function hideHint() { clearTimeout(hintTimer); hint.hidden = true; }
@@ -110,12 +112,21 @@ function hideHint() { clearTimeout(hintTimer); hint.hidden = true; }
 $('#enterBtn').addEventListener('click', () => viewer?.enter());
 $('#exitBtn').addEventListener('click', () => viewer?.exit());
 const tourBtn = $('#tourBtn'), tourLabel = tourBtn.querySelector('span');
-const tourOff = () => { tourBtn.setAttribute('aria-pressed', 'false'); tourLabel.textContent = 'جولة تلقائية'; };
+const tourOff = () => { tourBtn.setAttribute('aria-pressed', 'false'); tourLabel.textContent = 'جولة سينمائية'; };
+const caption = $('#caption');
+let capTimer = 0;
+function showCaption(room) {
+  const type = { kitchen: 'kitchen', living: 'tv', closet: 'wardrobe' }[room], s = summaryLines(designs[type]);
+  caption.querySelector('b').textContent = { kitchen: 'المطبخ', living: 'الجلسة', closet: 'غرفة الملابس' }[room];
+  caption.querySelector('span').textContent = s.lines[0];
+  caption.classList.add('on'); clearTimeout(capTimer); capTimer = setTimeout(() => caption.classList.remove('on'), 6500);
+}
+const tourEnd = () => { tourOff(); caption.classList.remove('on'); };
 tourBtn.addEventListener('click', () => {
   if (!viewer) return;
-  if (viewer.touring) { viewer.stopTour(); tourOff(); return; }
+  if (viewer.touring) { viewer.stopTour(); tourEnd(); return; }
   tourBtn.setAttribute('aria-pressed', 'true'); tourLabel.textContent = 'إيقاف الجولة'; hideHint();
-  viewer.tour({ onEnd: tourOff });
+  viewer.tour({ onStep: showCaption, onEnd: tourEnd });
 });
 $$('#moodSeg button').forEach((b) => b.addEventListener('click', () => {
   viewer?.setMood(b.dataset.mood); document.body.dataset.mood = b.dataset.mood;
@@ -146,8 +157,7 @@ function goRoom(id) {
   if (!viewer) return;
   if (viewer.mode === 'doll') { viewer.enter(id); setPanelMobileClosed(); return; }
   if (viewer.mode !== 'walk') return;
-  const f = $('#fade'); f.classList.add('on');
-  setTimeout(() => { viewer.jumpTo(id); requestAnimationFrame(() => f.classList.remove('on')); }, 230);
+  viewer.jumpTo(id); // a calm glide there, not a cut
 }
 function setPanelMobileClosed() { if (matchMedia('(max-width: 920px)').matches) setPanel(false); }
 $('#projList').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { goRoom(b.dataset.go); setPanelMobileClosed(); } });
