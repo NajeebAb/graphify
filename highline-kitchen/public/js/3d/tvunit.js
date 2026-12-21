@@ -2,7 +2,7 @@
 // or paint), a floating console, tall display towers with LED-lit staggered shelves, and a panel with a lit niche.
 // Run-local coordinates: x along the wall (0..L), z from the wall (0) into the room.
 import * as THREE from '/vendor/three.module.min.js';
-import { box, rbox, mesh, planeGeo, cylGeo, sphGeo, latheGeo, circleGeo, cachedTex, sized } from './kit.js';
+import { box, rbox, mesh, planeGeo, cylGeo, sphGeo, latheGeo, circleGeo, cachedTex, sized, RUG_Y } from './kit.js';
 import { front, H, FRONT_T } from './builders.js';
 import { concreteTexture, marbleTexture, rng } from './textures.js';
 import { TVSTYLES, CABINETS } from '../designs.js';
@@ -162,10 +162,10 @@ export function buildTvRun(run, P, design, tv) {
 }
 
 // ---------- living room ----------
-/** Sofa facing the TV wall, rug, coffee table and a floor lamp. World coordinates. */
+/** Sofa facing the TV wall, rug and a floor lamp. World coordinates. */
 export function buildLivingRoom(P, { x, z, len }) {
   const g = new THREE.Group(), M = mats(P), d = 0.95, fz = z - d / 2;
-  mesh(g, planeGeo(Math.min(3.4, len + 1.0), 2.5), P.rug, x, 0.004, z - 0.85, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
+  mesh(g, planeGeo(Math.min(3.4, len + 1.0), 2.5), P.rug, x, RUG_Y, z - 0.85, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
   // sofa
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(g, cylGeo(0.02, 0.016, 0.06, 10), P.darkWood, x + sx * (len / 2 - 0.08), 0.03, z + sz * (d / 2 - 0.08));
   rbox(g, len, 0.2, d, M.sofa, x, 0.16, z, {}, 0.04);

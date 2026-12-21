@@ -35,6 +35,11 @@ export const planeGeo = (w, h) => geo(k3('p', w, h), () => new THREE.PlaneGeomet
 export const circleGeo = (r, s = 24) => geo(k3('ci', r, s), () => new THREE.CircleGeometry(r, s));
 export const latheGeo = (key, points, seg = 32) => geo('l|' + key, () => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), seg));
 
+// Floor layers: floor 0, rugs RUG_Y, then the see-through soft shadows (0.002-0.003) and evening light pools (0.004).
+// The see-through layers write no depth, so each must sit clearly above the opaque surface under it: a pool exactly
+// level with a rug flickers in blocks as the camera moves.
+export const RUG_Y = 0.0015;
+
 /** Add a mesh to parent at (x,y,z). opts: {shadow, receive, rot:[x,y,z]} */
 export function mesh(parent, geometry, material, x = 0, y = 0, z = 0, { shadow = true, receive = true, rot } = {}) {
   const m = new THREE.Mesh(geometry, material);

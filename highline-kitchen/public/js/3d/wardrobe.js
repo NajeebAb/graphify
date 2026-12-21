@@ -2,7 +2,7 @@
 // glass / open / door / sliding fronts, interior LED, and an optional display island.
 // Run-local coordinates: x along the run (0..L), z from the wall (0) to the front (WD).
 import * as THREE from '/vendor/three.module.min.js';
-import { box, rbox, mesh, planeGeo, cylGeo } from './kit.js';
+import { box, rbox, mesh, planeGeo, cylGeo, RUG_Y } from './kit.js';
 import { front, H, FRONT_T, GAP } from './builders.js';
 import { sumW } from './layout.js';
 
@@ -113,7 +113,7 @@ export function buildWardrobeRun(run, P, design) {
 /** Display island with a glass top over a velvet tray, a pouf and a rug. World coordinates. */
 export function buildWardrobeIsland(P, { x, z, len }) {
   const g = new THREE.Group(), d = 0.62, h = 0.88;
-  mesh(g, planeGeo(len + 1.4, 2.1), P.rug, x, 0.003, z + 0.25, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
+  mesh(g, planeGeo(len + 1.4, 2.1), P.rug, x, RUG_Y, z + 0.25, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
   box(g, len, 0.08, d - 0.06, P.plinth, x, 0.04, z);
   box(g, len, h - 0.1, d, P.carcass, x, (h + 0.08) / 2 - 0.01, z);
   const n = Math.max(2, Math.round(len / 0.6)), cw = len / n;

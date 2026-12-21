@@ -157,7 +157,11 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
       for (const [a, b] of res.strips) stripSlots.push({ len: b - a, pos: group.localToWorld(new THREE.Vector3((a + b) / 2, sy, sz)), q: group.quaternion.clone().multiply(down) });
     }
     if (isWardrobe && spec.island) { const isl = buildWardrobeIsland(palette, spec.island); isl.userData.run = true; kitchen.add(isl); }
-    if (isTv && spec.sofa) kitchen.add(buildLivingRoom(palette, spec.sofa));
+    if (isTv && spec.sofa) {
+      const room = buildLivingRoom(palette, spec.sofa);
+      room.userData.noAssembly = true; // the sofa sits in front of the camera: dropping it in would sweep big blocks across the view
+      kitchen.add(room);
+    }
     if (isWardrobe && spec.mirror) { const mir = buildMirror(palette, spec.mirror.z); mir.userData.run = true; kitchen.add(mir); }
     // under-cabinet area lights on the longest strips
     stripSlots.sort((p, q) => q.len - p.len);
@@ -226,7 +230,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     const items = [], v = new THREE.Vector3();
     let lo = Infinity, hi = -Infinity;
     kitchen.children.forEach((child, idx) => {
-      if (idx === 0) return; // the room shell stays
+      if (idx === 0 || child.userData.noAssembly) return; // the room shell (and furniture by the camera) stays
       const inRun = child.isGroup && child.userData.run;
       child.traverse((o) => {
         if (!o.isMesh) return;
@@ -273,19 +277,19 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   function endIntro() {
     if (!introRunning) return;
     introRunning = false; finishAssembly(); lightQueue = []; lightTween = null;
-    if (tween) { controls.target.copy(tween.toT); camera.position.copy(tween.toC); tween = null; controls.update(); }
+    if (tween) { controls.target.copy(tween.toT); camera.position.copy(tween.toC); tween = null; controls.update(); swayFrom = performance.now(); }
     light = { ...STATES.day }; applyMood(); onIntroEnd?.();
   }
 
   // ---------- camera ----------
   let tween = null, swaying = sway, viewName = 'overview';
-  const t0 = performance.now();
+  let swayFrom = performance.now(); // the sway starts from wherever the camera is, so it never jumps
   controls.addEventListener('start', () => { endIntro(); swaying = false; tween = null; });
   function setView(name, animate = true) {
     const v = spec?.views[name]; if (!v) return;
     viewName = name;
     const toT = new THREE.Vector3(...v.t), toC = new THREE.Vector3(...v.c);
-    if (!animate) { controls.target.copy(toT); camera.position.copy(toC); controls.update(); invalidate(); return; }
+    if (!animate) { controls.target.copy(toT); camera.position.copy(toC); controls.update(); swayFrom = performance.now(); invalidate(); return; }
     tween = { fromT: controls.target.clone(), fromC: camera.position.clone(), toT, toC, start: performance.now(), dur: 900 };
     swaying = false;
   }
@@ -329,11 +333,11 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     if (tween) {
       const k = Math.min(1, (now - tween.start) / tween.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(tween.fromT, tween.toT, e); camera.position.lerpVectors(tween.fromC, tween.toC, e);
-      camera.lookAt(controls.target); dirty = true; if (k === 1) { tween = null; controls.update(); }
+      camera.lookAt(controls.target); dirty = true; if (k === 1) { tween = null; controls.update(); swayFrom = now; }
     } else if (swaying && spec) {
       if (now - lastSway < 32) return; // the slow hero sway looks the same at 30 fps, for half the GPU work
       lastSway = now;
-      const t = (now - t0) / 1000, v = spec.views.overview;
+      const t = (now - swayFrom) / 1000, v = spec.views.overview;
       const T = new THREE.Vector3(...v.t), off = new THREE.Vector3(...v.c).sub(T);
       const r = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z) + Math.sin(t * 0.22) * 0.28;
       camera.position.set(T.x + Math.sin(a0) * r, T.y + off.y, T.z + Math.cos(a0) * r); camera.lookAt(T); controls.target.copy(T);
