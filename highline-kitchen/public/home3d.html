@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>بيتك كامل بالـ 3D — ادخل وتجوّل فيه | هاي لاين للمطابخ</title>
+  <link rel="canonical" href="https://highline-kitchen.com/home3d">
+  <meta property="og:url" content="https://highline-kitchen.com/home3d">
+  <meta property="og:type" content="website">
+  <meta name="description" content="شوف مطبخك وجلستك مع وحدة التلفزيون وغرفة الملابس في شقة واحدة بالـ 3D: لفّ حولها من فوق، أو ادخل وتجوّل فيها بنفسك كأنك فيها. من هاي لاين للمطابخ في جدة.">
+  <meta name="theme-color" content="#0f1011">
+  <meta property="og:title" content="بيتك كامل بالـ 3D | هاي لاين للمطابخ">
+  <meta property="og:description" content="مطبخك وجلستك وغرفة ملابسك في شقة واحدة… ادخل وتجوّل فيها بنفسك.">
+  <meta property="og:image" content="https://highline-kitchen.com/img/site/hero-1.webp">
+  <link rel="icon" href="/img/site/icon-32.png" sizes="32x32">
+  <link rel="icon" href="/img/site/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/img/site/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/home3d.css">
+</head>
+<body class="h3d-page" data-mode="doll" data-mood="day">
+  <header class="site-header solid" id="header">
+    <div class="wrap header-in">
+      <a href="/" class="brand" aria-label="هاي لاين للمطابخ">
+        <img src="/img/site/logo-mark.png" alt="" width="44" height="45">
+        <span class="brand-text"><b>هاي لاين للمطابخ</b><small><i>H</i>igh<i>L</i>ine <i>K</i>itchen</small></span>
+      </a>
+      <nav class="nav" id="nav" aria-label="القائمة الرئيسية">
+        <a href="/">الرئيسية</a>
+        <a href="/#services">خدماتنا</a>
+        <a href="/#projects">أعمالنا</a>
+        <a href="/catalog">الكتالوج</a>
+        <a href="/design">صمّم بالـ 3D</a>
+        <a href="/home3d" class="active">بيتك 3D</a>
+        <a href="/#contact">تواصل معنا</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-phone" data-tel="0"><svg class="ic"><use href="/img/icons.svg#i-phone"/></svg><span data-phone="0"></span></a>
+        <a href="/design#order" class="btn btn-red btn-sm" id="headOrder"><svg class="ic"><use href="/img/icons.svg#i-ruler"/></svg>اطلب زيارة قياس</a>
+      </div>
+      <button class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main class="h3d" id="h3d">
+    <div class="h3d-stage" id="stage">
+      <canvas id="c" aria-label="مجسم ثلاثي الأبعاد لبيتك: المطبخ والجلسة وغرفة الملابس"></canvas>
+      <div class="h3d-labels" id="labels" aria-hidden="false"></div>
+
+      <div class="h3d-intro" id="intro">
+        <span class="h3d-kicker"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg>جديد • تجربة 3D</span>
+        <h1>بيتك كامل <span>بالـ 3D</span></h1>
+        <p>مطبخك وجلستك مع وحدة التلفزيون وغرفة ملابسك في شقة واحدة… لفّ حولها من فوق، أو <b>ادخل وتجوّل فيها بنفسك</b>.</p>
+      </div>
+
+      <nav class="h3d-rooms" id="rooms" aria-label="انتقل إلى غرفة" hidden></nav>
+      <canvas class="h3d-map" id="map" width="300" height="120" hidden aria-label="خريطة البيت: اضغط على مكان للمشي إليه"></canvas>
+      <div class="h3d-hint" id="hint" role="status" hidden></div>
+
+      <div class="h3d-bar" id="bar">
+        <button type="button" class="h3d-cta" id="enterBtn"><svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg>ادخل وتجوّل</button>
+        <button type="button" class="h3d-btn" id="tourBtn" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg><span>جولة تلقائية</span></button>
+        <button type="button" class="h3d-btn" id="exitBtn" hidden><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>شوف من فوق</button>
+        <div class="h3d-seg" id="moodSeg" role="group" aria-label="الإضاءة">
+          <button type="button" data-mood="day" aria-pressed="true"><svg class="ic"><use href="/img/icons.svg#i-sun"/></svg><span>نهار</span></button>
+          <button type="button" data-mood="evening" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-moon"/></svg><span>ليل</span></button>
+        </div>
+        <button type="button" class="h3d-btn" id="gyroBtn" hidden aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-globe"/></svg><span>حرّك جوالك</span></button>
+        <button type="button" class="h3d-btn h3d-icon" id="shotBtn" aria-label="حفظ صورة" title="حفظ صورة"><svg class="ic"><use href="/img/icons.svg#i-send"/></svg></button>
+        <button type="button" class="h3d-btn h3d-icon" id="fsBtn" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="ic"><use href="/img/icons.svg#i-expand"/></svg></button>
+        <button type="button" class="h3d-btn" id="panelBtn" aria-expanded="false" aria-controls="panel"><svg class="ic"><use href="/img/icons.svg#i-layout"/></svg><span>مشروعك</span></button>
+      </div>
+
+      <div class="h3d-fade" id="fade"></div>
+      <div class="h3d-loading" id="loading"><span class="h3d-spinner"></span><b>جاري بناء بيتك...</b><small>المطبخ • الجلسة • غرفة الملابس</small></div>
+      <div class="h3d-nogl" id="nogl" hidden>
+        <h2>جهازك ما يدعم العرض ثلاثي الأبعاد</h2>
+        <p>جرّب من متصفح Chrome أو Safari بنسخة حديثة، أو تصفّح تصاميمنا الجاهزة.</p>
+        <div><a class="btn btn-red" href="/catalog">الكتالوج</a> <a class="btn btn-glass" href="/design">صمّم بالـ 3D</a></div>
+      </div>
+    </div>
+
+    <aside class="h3d-panel" id="panel" aria-label="مشروعك">
+      <div class="h3d-panel-head">
+        <h2>مشروعك</h2>
+        <button type="button" class="h3d-x" id="panelClose" aria-label="إغلاق"><svg class="ic"><use href="/img/icons.svg#i-close"/></svg></button>
+      </div>
+      <p class="h3d-panel-sub">كل غرفة تقدر تعدّلها على ذوقك في المصمم، وترجع تشوفها هنا داخل البيت.</p>
+      <ol class="h3d-proj" id="projList"></ol>
+      <div class="h3d-panel-actions">
+        <a class="btn btn-red btn-block" id="orderBtn" href="/design#order"><svg class="ic"><use href="/img/icons.svg#i-ruler"/></svg>اطلب زيارة قياس مجانية</a>
+        <a class="btn btn-wa btn-block" id="waBtn" target="_blank" rel="noopener"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>أرسل بيتك على واتساب</a>
+        <button type="button" class="btn btn-line btn-block" id="copyBtn"><svg class="ic"><use href="/img/icons.svg#i-check"/></svg><span>انسخ رابط بيتك</span></button>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="/js/home3d-page.js"></script>
+</body>
+</html>

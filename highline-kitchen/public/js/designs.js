@@ -283,3 +283,25 @@ export function describeOrderDesigns(o) {
   if (o?.designs?.length > 1) return sortByType(o.designs).map((d, i) => `${i + 1}) ${describeDesign(d)}`).join('\n');
   return o?.design?.style || o?.design?.type ? describeDesign(o.design) : '—';
 }
+
+// ---------------- project links: ?p=… carries every design of a project ----------------
+/** The fields each design type keeps in a link (the rest come back from its style defaults). */
+export const DESIGN_KEYS = {
+  kitchen: ['style', 'layout', 'cabinet', 'counter', 'floor', 'wall', 'glass', 'wa', 'wb'],
+  wardrobe: ['type', 'wstyle', 'wlayout', 'wfront', 'wframe', 'island', 'cabinet', 'floor', 'wall', 'ww', 'wd'],
+  tv: ['type', 'tvstyle', 'tvwall', 'display', 'niche', 'tvsize', 'cabinet', 'floor', 'wall', 'tw'],
+};
+export const slimDesign = (d) => ({ type: d.type, ...Object.fromEntries(DESIGN_KEYS[d.type].map((k) => [k, d[k]])) });
+/** URL-safe base64 of the designs' slim JSON. */
+export const encodeProject = (ds) => btoa(JSON.stringify(ds.map((d) => slimDesign(resolveDesign(d))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** Designs from a project link, one per type, in link order; null for anything unreadable. */
+export function decodeProject(s) {
+  try {
+    if (!s) return null;
+    const list = JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')));
+    if (!Array.isArray(list)) return null;
+    const seen = new Set(), out = [];
+    for (const x of list.slice(0, 3)) { const d = resolveDesign(x); if (!seen.has(d.type)) { seen.add(d.type); out.push(d); } }
+    return out.length ? out : null;
+  } catch { return null; }
+}

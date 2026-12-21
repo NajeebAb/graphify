@@ -2,14 +2,12 @@
 import { $, $$, waLink } from './common.js';
 import { CONFIG } from './config.js';
 import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, MATS, matOf, resolveDesign, describeDesign,
-  TYPE_ORDER, summaryLines, projectTitle, describeOrderDesigns } from './designs.js';
+  TYPE_ORDER, summaryLines, projectTitle, describeOrderDesigns, DESIGN_KEYS, slimDesign, encodeProject, decodeProject } from './designs.js';
 import { drawSummary } from './summary.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
-const KEYS = { kitchen: ['style', 'layout', 'cabinet', 'counter', 'floor', 'wall', 'glass', 'wa', 'wb'],
-  wardrobe: ['type', 'wstyle', 'wlayout', 'wfront', 'wframe', 'island', 'cabinet', 'floor', 'wall', 'ww', 'wd'],
-  tv: ['type', 'tvstyle', 'tvwall', 'display', 'niche', 'tvsize', 'cabinet', 'floor', 'wall', 'tw'] };
+const KEYS = DESIGN_KEYS;
 const ALL_KEYS = [...new Set(Object.values(KEYS).flat())];
 // wording that changes with what is being designed
 const TEXT = {
@@ -30,17 +28,7 @@ const designOf = (t) => (t === state.design.type ? state.design : last[t]);
 const projectTypes = () => TYPE_ORDER.filter((t) => (t === state.design.type || touched.has(t)) && designOf(t));
 const projectDesigns = () => projectTypes().filter((t) => !excluded.has(t)).map(designOf);
 const isProject = () => projectDesigns().length > 1;
-const slim = (d) => ({ type: d.type, ...Object.fromEntries(KEYS[d.type].map((k) => [k, d[k]])) });
-const encodeProject = (ds) => btoa(JSON.stringify(ds.map(slim))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function decodeProject(s) {
-  try {
-    const list = JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')));
-    if (!Array.isArray(list)) return null;
-    const seen = new Set(), out = [];
-    for (const x of list.slice(0, 3)) { const d = resolveDesign(x); if (!seen.has(d.type)) { seen.add(d.type); out.push(d); } }
-    return out.length ? out : null;
-  } catch { return null; }
-}
+const slim = slimDesign;
 const projectUrl = () => `${location.origin}/design?p=${encodeProject(projectDesigns())}`;
 function saveProject() {
   try { sessionStorage.setItem('hl-project', JSON.stringify({ designs: TYPE_ORDER.filter((t) => touched.has(t) && designOf(t)).map((t) => slim(designOf(t))), excluded: [...excluded] })); } catch {}
@@ -157,6 +145,7 @@ function syncUI() {
   const tab = $('#tab-2').getAttribute('aria-selected') === 'true' ? 1 : $('#tab-1').getAttribute('aria-selected') === 'true' ? 0 : 2;
   if (NEXT_TEXT[tab]) $('#nextTab').firstChild.textContent = NEXT_TEXT[tab]() + ' ';
   history.replaceState(null, '', designUrl(d).replace(location.origin, ''));
+  $('#homeLink').href = `/home3d?p=${encodeProject(projectTypes().map(designOf))}`; // the whole home, with every design of this visit
   $('#chosenText').textContent = proj ? `${projectTitle(projectDesigns())}\n${describeOrderDesigns({ designs: projectDesigns() })}` : describeDesign(d);
 }
 // ---------- wall lengths ----------

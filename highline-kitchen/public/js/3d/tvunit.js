@@ -163,7 +163,7 @@ export function buildTvRun(run, P, design, tv) {
 
 // ---------- living room ----------
 /** Sofa facing the TV wall, rug and a floor lamp. World coordinates. */
-export function buildLivingRoom(P, { x, z, len }) {
+export function buildLivingRoom(P, { x, z, len, lampSide = -1 }) {
   const g = new THREE.Group(), M = mats(P), d = 0.95, fz = z - d / 2;
   mesh(g, planeGeo(Math.min(3.4, len + 1.0), 2.5), P.rug, x, RUG_Y, z - 0.85, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
   // sofa
@@ -178,9 +178,9 @@ export function buildLivingRoom(P, { x, z, len }) {
     const back = rbox(g, cw - 0.03, 0.4, 0.16, M.sofa, cx, 0.6, z + d / 2 - 0.27, {}, 0.07); back.rotation.x = -0.12;
   }
   for (const sx of [-1, 1]) { const p = rbox(g, 0.4, 0.38, 0.12, M.pillow, x + sx * (inner / 2 - 0.25), 0.58, z + d / 2 - 0.38, {}, 0.06); p.rotation.set(-0.2, sx * 0.15, sx * 0.08); }
-  // floor lamp at the sofa's left end, away from the camera (glows in the evening)
-  const lx = x - len / 2 - 0.38;
-  if (lx > 0.3) {
+  // floor lamp at one end of the sofa (the left by default, away from the single-room camera); glows in the evening
+  const lx = x + lampSide * (len / 2 + 0.38);
+  if (lx > 0.3 && lx < 5.3) {
     mesh(g, cylGeo(0.14, 0.14, 0.02, 32), P.darkSteel, lx, 0.01, z);
     mesh(g, cylGeo(0.01, 0.01, 1.45, 10), P.darkSteel, lx, 0.73, z);
     mesh(g, cylGeo(0.17, 0.2, 0.26, 32, true), P.opal, lx, 1.5, z);
