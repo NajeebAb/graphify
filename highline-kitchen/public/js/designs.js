@@ -254,3 +254,32 @@ export function describeDesign(d) {
   const size = r.layout === 'straight' ? `الجدار ${m(r.wa)}م` : `الجداران ${m(r.wa)}م × ${m(r.wb)}م`;
   return `${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • خزائن ${cabName(r.cabinet)} • ${COUNTERS[r.counter].nameAr} • أرضية ${FLOORS[r.floor].nameAr} • جدار ${WALLS[r.wall].nameAr}${r.glass === 'none' ? '' : ' • خزائن علوية ' + GLASS[r.glass].nameAr} • ${size} (تقريبي)`;
 }
+
+// ---------------- projects: several designs (kitchen, wardrobe, TV unit) in one summary and one order ----------------
+export const TYPE_ORDER = ['kitchen', 'wardrobe', 'tv'];
+const TYPE_NAME = { kitchen: 'مطبخ', wardrobe: 'دولاب', tv: 'وحدة تلفزيون' };
+const ltr = (s) => `\u2066${s}\u2069`; // keeps "4.1 × 3.1" in order inside right-to-left text
+const colourShort = (id) => { const c = CABINETS[id]; return !c ? '' : c.mat ? `${MATS[c.mat].nameAr} ${c.nameAr} (${ltr(c.code)})` : `لون ${c.nameAr}`; };
+
+/** Title and two short lines for a design's tile in the project summary image. */
+export function summaryLines(d) {
+  const r = resolveDesign(d), colour = colourShort(r.cabinet);
+  if (r.type === 'wardrobe') {
+    const size = r.wlayout === 'wall' ? `${ltr(m(r.ww))} م` : `${ltr(`${m(r.ww)} × ${m(r.wd)}`)} م`;
+    return { title: 'الدولاب', lines: [`${WSTYLES[r.wstyle].nameAr} • ${WLAYOUTS[r.wlayout].nameAr} • واجهات ${WFRONTS[r.wfront].nameAr}`, `${colour} • ${size}`] };
+  }
+  if (r.type === 'tv') {
+    return { title: 'وحدة التلفزيون', lines: [`${TVSTYLES[r.tvstyle].nameAr} • جدار ${TVWALLS[r.tvwall].nameAr} • شاشة ${TVSIZES[r.tvsize].nameAr}`, `${colour} • جدار ${ltr(m(r.tw))} م`] };
+  }
+  const size = r.layout === 'straight' ? `${ltr(m(r.wa))} م` : `${ltr(`${m(r.wa)} × ${m(r.wb)}`)} م`;
+  return { title: 'المطبخ', lines: [`${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • ${COUNTERS[r.counter].nameAr}`, `${colour} • ${size}`] };
+}
+
+const sortByType = (ds) => [...ds].map((d) => resolveDesign(d)).sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
+/** "مشروع: مطبخ + دولاب + وحدة تلفزيون" for two or more designs, '' otherwise. */
+export const projectTitle = (ds) => (ds && ds.length > 1 ? 'مشروع: ' + sortByType(ds).map((d) => TYPE_NAME[d.type]).join(' + ') : '');
+/** An order's design text: every design of a project numbered, or the single design of an older order. */
+export function describeOrderDesigns(o) {
+  if (o?.designs?.length > 1) return sortByType(o.designs).map((d, i) => `${i + 1}) ${describeDesign(d)}`).join('\n');
+  return o?.design?.style || o?.design?.type ? describeDesign(o.design) : '—';
+}

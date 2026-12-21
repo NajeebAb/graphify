@@ -53,6 +53,18 @@ test('validateOrder keeps TV unit designs', () => {
   assert.equal(validateOrder({ ...good, design: { type: 'tv', tw: 99999, tvsize: '<b>' } }).order.design.tw, 0);
   assert.equal(validateOrder({ ...good, design: { type: 'tv', tvsize: '<b>' } }).order.design.tvsize, '');
 });
+test('validateOrder keeps a project of up to three designs, one per type', () => {
+  const designs = [{ type: 'kitchen', style: 'modern', layout: 'l', cabinet: 'al-white' }, { type: 'wardrobe', wstyle: 'glass', ww: 360 }, { type: 'tv', tvstyle: 'walnut', tw: 420 }];
+  const o = validateOrder({ ...good, design: designs[0], designs }).order;
+  assert.equal(o.designs.length, 3);
+  assert.deepEqual(o.designs.map((d) => d.type), ['kitchen', 'wardrobe', 'tv']);
+  assert.equal(o.designs[2].tw, 420); assert.equal(o.designs[0].cabinet, 'al-white');
+  // duplicates, extras and junk are dropped
+  const messy = validateOrder({ ...good, designs: [...designs, { type: 'tv', tw: 300 }, 'x', null, { type: 'kitchen' }] }).order;
+  assert.deepEqual(messy.designs.map((d) => d.type), ['kitchen', 'wardrobe', 'tv']);
+  assert.equal(validateOrder({ ...good, designs: 'nope' }).order.designs, undefined);
+  assert.equal(validateOrder({ ...good, designs: [designs[0]] }).order.designs, undefined); // one design: a normal order
+});
 test('validateOrder requires name, phone, city', () => {
   const r = validateOrder({});
   assert.equal(r.ok, false);

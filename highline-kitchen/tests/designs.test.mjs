@@ -76,3 +76,30 @@ test('brightness helper replaces checks on colour names', () => {
   assert.ok(lum('walnut') < 0.12 && lum('cb-h309') < 0.12);
   assert.ok(lum('nope') > 0.2); // unknown ids read as mid-tone
 });
+
+// ---------------- project summary (several designs in one order) ----------------
+import { summaryLines, projectTitle, describeOrderDesigns, TYPE_ORDER } from '../public/js/designs.js';
+const plain = (s) => s.replace(/[\u2066-\u2069]/g, ''); // strip bidi isolates used for numbers
+
+test('summary lines: a title and two short lines per design, sizes isolated for right-to-left text', () => {
+  const k = summaryLines({ style: 'minimal', layout: 'l', wa: 410, wb: 310 });
+  assert.equal(k.title, 'المطبخ'); assert.equal(k.lines.length, 2);
+  assert.ok(plain(k.lines[1]).includes('CORAL GREEN') && plain(k.lines[1]).includes('4.1 × 3.1 م'), k.lines[1]);
+  assert.ok(k.lines[1].includes('\u2066'), 'numbers wrapped in a left-to-right isolate');
+  const w = summaryLines({ type: 'wardrobe', wlayout: 'wall', ww: 300 });
+  assert.equal(w.title, 'الدولاب'); assert.ok(plain(w.lines[1]).includes('3.0 م'));
+  const t = summaryLines({ type: 'tv', tvsize: '85', tw: 450 });
+  assert.equal(t.title, 'وحدة التلفزيون'); assert.ok(t.lines[0].includes('85') && plain(t.lines[1]).includes('4.5 م'));
+});
+
+test('project title and description list every design in a fixed order', () => {
+  assert.deepEqual(TYPE_ORDER, ['kitchen', 'wardrobe', 'tv']);
+  const ds = [{ type: 'tv' }, { style: 'modern' }, { type: 'wardrobe' }];
+  assert.equal(projectTitle(ds), 'مشروع: مطبخ + دولاب + وحدة تلفزيون');
+  assert.equal(projectTitle([{ style: 'modern' }]), '');
+  const text = describeOrderDesigns({ design: { style: 'modern' }, designs: ds });
+  assert.ok(text.startsWith('1) ') && text.includes('2) ') && text.includes('3) '), text);
+  assert.ok(text.indexOf('مودرن') < text.indexOf('دولاب') && text.indexOf('دولاب') < text.indexOf('وحدة تلفزيون'));
+  assert.equal(describeOrderDesigns({ design: { style: 'modern' } }), describeDesign({ style: 'modern' })); // old single-design orders
+  assert.equal(describeOrderDesigns({}), '—');
+});

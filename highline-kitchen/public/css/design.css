@@ -164,3 +164,24 @@
 body[data-type='kitchen'] .opt-group[data-for]:not([data-for~='kitchen']),
 body[data-type='wardrobe'] .opt-group[data-for]:not([data-for~='wardrobe']),
 body[data-type='tv'] .opt-group[data-for]:not([data-for~='tv']) { display: none; }
+
+/* project: several designs in one summary and one order */
+.type-seg button { position: relative; }
+.type-seg button.in-project::after { content: '✓'; position: absolute; top: 3px; inset-inline-end: 5px; width: 17px; height: 17px; border-radius: 50%; background: var(--red); color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
+.stage-busy { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 12px; background: rgba(15, 16, 17, .82); color: #fff; font-weight: 700; }
+.stage-busy[hidden] { display: none; }
+.proj-dlg { width: min(520px, 94vw); }
+.proj-dlg .dlg-in { padding: 26px 22px 18px; gap: 10px; max-height: 92vh; overflow-y: auto; }
+.proj-img { flex: none; position: relative; border-radius: 14px; overflow: hidden; background: var(--sand); aspect-ratio: 4 / 5; max-height: 52vh; margin: 0 auto; width: 100%; }
+.proj-img img { width: 100%; height: 100%; object-fit: contain; display: block; background: #f7f5f1; }
+.proj-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-weight: 700; }
+.proj-wait .spinner { border-color: rgba(0, 0, 0, .12); border-top-color: var(--red); }
+.proj-wait[hidden] { display: none; }
+.proj-list { border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px 10px; margin: 0; display: grid; gap: 6px; text-align: start; }
+.proj-list legend { padding: 0 6px; font-weight: 700; font-size: .9rem; color: var(--muted); }
+.proj-list label { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: .95rem; }
+.proj-list input { width: 18px; height: 18px; accent-color: var(--red); }
+.proj-list small { color: var(--muted); }
+#chosenText { white-space: pre-line; }
+.proj-edit { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.chosen.is-proj img { aspect-ratio: 4 / 5; object-fit: contain; background: #f7f5f1; }

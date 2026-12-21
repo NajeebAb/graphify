@@ -9,7 +9,7 @@ import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { resolveDesign } from './designs.js';
 import { setTextureScale } from './3d/textures.js';
-import { createPalette, onTextureLoad } from './3d/kit.js';
+import { createPalette, onTextureLoad, texturesSettled } from './3d/kit.js';
 import { buildRun, H } from './3d/builders.js';
 import { layoutSpec, wardrobeSpec, tvSpec } from './3d/layout.js';
 import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './3d/wardrobe.js';
@@ -136,7 +136,9 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   const stopTexWatch = onTextureLoad(() => { renderer.shadowMap.needsUpdate = true; invalidate(); });
   controls.addEventListener('change', invalidate);
 
-  function build(design, reframe) {
+  let buildDone = Promise.resolve(), finishBuild = () => {};
+  function build(design, reframe, quiet = false) {
+    buildDone = new Promise((r) => (finishBuild = r));
     if (kitchen) scene.remove(kitchen);
     // Dispose the old materials only after the new scene has rendered: disposing first would release their
     // shader programs, forcing a full recompile (a multi-second freeze on laptops) on every design change.
@@ -183,7 +185,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     applyMood(); renderer.shadowMap.needsUpdate = true;
     if (reframe) setView('overview', false);
     const plan = isWardrobe ? 'w-' + design.wlayout : isTv ? 'tv-' + design.display + '-' + design.niche : design.layout;
-    const relayout = reframe && current && !introPending && previousLayout && previousLayout !== plan;
+    const relayout = !quiet && reframe && current && !introPending && previousLayout && previousLayout !== plan;
     previousLayout = plan;
     // Compile shaders in the background (KHR_parallel_shader_compile) instead of freezing the page on first draw.
     const token = ++buildToken; compiling = true;
@@ -192,7 +194,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
       .catch((e) => console.warn('compileAsync', e))
       .then(() => {
         if (token !== buildToken) return;
-        compiling = false;
+        compiling = false; finishBuild();
         if (introPending) { introPending = false; startIntro(); } else if (relayout && !reducedMotion()) startAssembly(1.8);
         invalidate(); markReady();
       });
@@ -353,12 +355,25 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   }
 
   const api = {
-    setDesign(d) {
+    /** quiet: no assembly animation (used while rendering a project summary behind an overlay). */
+    setDesign(d, { quiet = false } = {}) {
       endIntro(); finishAssembly();
       const next = resolveDesign(d);
       const reframe = !current || ['type', 'layout', 'wa', 'wb', 'wlayout', 'ww', 'wd', 'tw', 'display', 'niche'].some((k) => current[k] !== next[k]);
-      current = next; build(current, reframe);
+      current = next; build(current, reframe, quiet);
       return current;
+    },
+    /** Resolves once the latest design is compiled and its sample photos are loaded. */
+    async settled() { await buildDone; await texturesSettled(); },
+    /** Snapshot from the design's overview camera; the visitor's own camera is put back afterwards. */
+    capture(w = 1200, h = 800) {
+      endIntro(); finishAssembly(); tween = null;
+      const pos = camera.position.clone(), target = controls.target.clone(), name = viewName;
+      setView('overview', false);
+      renderer.shadowMap.needsUpdate = true;
+      const shot = api.snapshot(w, h);
+      camera.position.copy(pos); controls.target.copy(target); controls.update(); viewName = name; invalidate();
+      return shot;
     },
     get design() { return current; },
     get view() { return viewName; },

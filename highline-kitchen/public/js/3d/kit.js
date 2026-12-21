@@ -10,8 +10,13 @@ export const cachedTex = (key, make) => { if (!texCache.has(key)) texCache.set(k
 // Sample photos load in the background: viewers redraw when one arrives.
 const loader = new THREE.TextureLoader(), texListeners = new Set();
 export const onTextureLoad = (f) => { texListeners.add(f); return () => texListeners.delete(f); };
+const pendingTex = new Set();
+/** Resolves once every sample photo requested so far has loaded (or failed). */
+export const texturesSettled = () => Promise.all([...pendingTex]);
 const photoTex = (url) => {
-  const t = loader.load(url, () => texListeners.forEach((f) => f()));
+  let settle; const p = new Promise((r) => (settle = r)); pendingTex.add(p);
+  const done = () => { pendingTex.delete(p); settle(); };
+  const t = loader.load(url, () => { done(); texListeners.forEach((f) => f()); }, undefined, done);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 };

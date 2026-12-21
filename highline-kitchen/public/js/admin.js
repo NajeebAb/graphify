@@ -1,4 +1,4 @@
-import { describeDesign } from './designs.js';
+import { describeDesign, describeOrderDesigns, projectTitle } from './designs.js';
 import { CONFIG } from './config.js';
 
 const $ = (s) => document.querySelector(s);
@@ -91,7 +91,7 @@ function render() {
       el('span', { className: 'o-thumb', textContent: o.hasSnapshot ? '🖼️' : '🍳' }),
       el('span', { className: 'o-main' }, el('b', { textContent: o.name }), el('small', { textContent: `${localPhone(o.phone)} • ${o.city}${o.district ? ' - ' + o.district : ''}` })),
       el('span', { className: 'o-meta' }, el('small', { textContent: o.id }), el('small', { textContent: fmtDate(o.createdAt) })),
-      el('span', { className: 'o-design', textContent: o.design?.style ? describeDesign(o.design) : '—' }),
+      el('span', { className: 'o-design', textContent: o.designs?.length > 1 ? projectTitle(o.designs) : o.design?.style ? describeDesign(o.design) : '—' }),
       badge);
     row.addEventListener('click', () => openOrder(o.id));
     box.append(row);
@@ -116,18 +116,18 @@ async function openOrder(id) {
   try {
     const { order } = await api('/api/orders/' + encodeURIComponent(id));
     if (current !== id) return;
-    if (order.snapshot) { $('#dImg').src = order.snapshot; $('#dImg').hidden = false; }
+    if (order.snapshot) { $('#dImg').src = order.snapshot; $('#dImg').hidden = false; $('#dImg').classList.toggle('is-proj', order.designs?.length > 1); }
   } catch {}
 }
 
 function fill(o) {
   $('#dId').textContent = o.id;
   $('#dCall').href = 'tel:+' + o.phone;
-  const greet = `السلام عليكم ${o.name}، معك ${CONFIG.brandAr} 👋\nبخصوص طلب تصميم المطبخ رقم ${o.id}، نحب نحدد معك موعد مناسب لزيارة قياس المطبخ. متى يناسبك؟`;
+  const greet = `السلام عليكم ${o.name}، معك ${CONFIG.brandAr} 👋\nبخصوص طلبك رقم ${o.id}، نحب نحدد معك موعد مناسب لزيارة القياس. متى يناسبك؟`;
   $('#dWa').href = `https://wa.me/${o.phone}?text=${encodeURIComponent(greet)}`;
   const info = $('#dInfo'); info.replaceChildren();
   const rows = [['الاسم', o.name], ['الجوال', localPhone(o.phone)], ['المدينة', o.city + (o.district ? ' - ' + o.district : '')],
-    ['التصميم', o.design?.style ? describeDesign(o.design) : '—'], ['المساحة', o.area ? o.area + ' م²' : '—'],
+    [o.designs?.length > 1 ? projectTitle(o.designs) : 'التصميم', describeOrderDesigns(o)], ['المساحة', o.area ? o.area + ' م²' : '—'],
     ['وقت التواصل', o.contactTime || '—'], ['ملاحظات العميل', o.notes || '—'], ['تاريخ الطلب', fmtDate(o.createdAt)], ['آخر تعديل', fmtDate(o.updatedAt)]];
   for (const [k, v] of rows) info.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
   info.children[3].dir = 'ltr'; info.children[3].style.textAlign = 'right';
@@ -168,7 +168,7 @@ $('#csvBtn').addEventListener('click', () => {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [cols.map(([, h]) => cell(h)).join(',')];
   for (const o of orders) lines.push(cols.map(([k]) => cell(
-    k === 'design' ? (o.design?.style ? describeDesign(o.design) : '') : k === 'status' ? STATUS[o.status]?.ar : k === 'phone' ? localPhone(o.phone) : k === 'createdAt' ? fmtDate(o.createdAt) : o[k])).join(','));
+    k === 'design' ? describeOrderDesigns(o).replace('—', '') : k === 'status' ? STATUS[o.status]?.ar : k === 'phone' ? localPhone(o.phone) : k === 'createdAt' ? fmtDate(o.createdAt) : o[k])).join(','));
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = el('a', { href: URL.createObjectURL(blob), download: `highline-orders-${new Date().toISOString().slice(0, 10)}.csv` });
   document.body.append(a); a.click(); a.remove();

@@ -72,6 +72,7 @@
           <button type="button" data-view="close" aria-pressed="false">قريب</button>
           <button type="button" data-view="top" aria-pressed="false">من فوق</button>
         </div>
+        <div class="stage-busy" id="stageBusy" hidden><span class="spinner"></span>جاري تجهيز ملخص مشروعك...</div>
         <span class="drag-hint tools-3d" id="dragHint">اسحب للتدوير • قرّب بالعجلة أو بإصبعين</span>
       </div>
 
@@ -165,6 +166,7 @@
               <small>التصميم المختار</small>
               <b id="chosenText">—</b>
               <a href="#studio" class="link-arrow">تعديل التصميم<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a>
+              <button type="button" class="link-arrow proj-edit" id="projEdit" hidden>ملخص المشروع واختيار التصاميم<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></button>
             </div>
           </div>
           <ol class="after-steps">
@@ -273,6 +275,23 @@
   </nav>
 
   <!-- Share dialog -->
+  <dialog id="projDlg" class="dlg proj-dlg">
+    <div class="dlg-in">
+      <h2>ملخص مشروعك</h2>
+      <p>صورة وحدة فيها كل تصاميمك — احفظها أو أرسلها لأهلك، أو اطلب المشروع كامل بطلب واحد.</p>
+      <div class="proj-img"><img id="projImg" alt="ملخص مشروعك" hidden><div class="proj-wait" id="projWait"><span class="spinner"></span>جاري تجهيز الصورة...</div></div>
+      <fieldset class="proj-list" id="projList"><legend>يشمل المشروع</legend></fieldset>
+      <button class="btn btn-wa btn-block" id="projShareImg" type="button" hidden><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>أرسل الصورة (واتساب وغيره)</button>
+      <a class="btn btn-wa btn-block" id="projWa" target="_blank" rel="noopener"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>أرسل الرابط على واتساب</a>
+      <div class="share-row">
+        <button class="btn btn-line" id="projCopy" type="button">نسخ رابط المشروع</button>
+        <a class="btn btn-line" id="projSave" download="مشروعي-هاي-لاين.jpg">حفظ الصورة</a>
+      </div>
+      <button class="btn btn-red btn-block" id="projOrder" type="button"><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>اطلب المشروع كامل</button>
+      <button class="btn btn-link" id="projClose" type="button">إغلاق</button>
+    </div>
+  </dialog>
+
   <dialog id="shareDlg" class="dlg share-dlg">
     <div class="dlg-in">
       <img id="shareImg" class="share-img" alt="صورة تصميمك">

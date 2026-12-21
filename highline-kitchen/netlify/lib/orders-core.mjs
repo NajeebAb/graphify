@@ -26,6 +26,27 @@ const slug = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,30}$/.test(v) ? v : 
 /** Wall length in cm, or 0 when missing / out of range. */
 const cm = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : 0; };
 
+/** Keep only known design fields, each checked. */
+function cleanDesign(input) {
+  const d = input && typeof input === 'object' ? input : {};
+  return {
+    style: slug(d.style),
+    layout: LAYOUTS.includes(d.layout) ? d.layout : '',
+    cabinet: slug(d.cabinet),
+    counter: slug(d.counter),
+    floor: slug(d.floor),
+    wall: slug(d.wall),
+    glass: slug(d.glass),
+    wa: cm(d.wa, 240, 540),
+    wb: cm(d.wb, 190, 480),
+    type: d.type === 'wardrobe' || d.type === 'tv' ? d.type : 'kitchen',
+    wstyle: slug(d.wstyle), wlayout: slug(d.wlayout), wfront: slug(d.wfront), wframe: slug(d.wframe), island: slug(d.island),
+    ww: cm(d.ww, 180, 520), wd: cm(d.wd, 180, 460),
+    tvstyle: slug(d.tvstyle), tvwall: slug(d.tvwall), display: slug(d.display), niche: slug(d.niche), tvsize: slug(String(d.tvsize ?? '')),
+    tw: cm(d.tw, 240, 520),
+  };
+}
+
 export function validateOrder(body) {
   const b = body && typeof body === 'object' ? body : {};
   const errors = [];
@@ -48,30 +69,23 @@ export function validateOrder(body) {
     if (!Number.isFinite(area) || area < 1 || area > 200) errors.push('area');
   }
 
-  const d = b.design && typeof b.design === 'object' ? b.design : {};
-  const design = {
-    style: slug(d.style),
-    layout: LAYOUTS.includes(d.layout) ? d.layout : '',
-    cabinet: slug(d.cabinet),
-    counter: slug(d.counter),
-    floor: slug(d.floor),
-    wall: slug(d.wall),
-    glass: slug(d.glass),
-    wa: cm(d.wa, 240, 540),
-    wb: cm(d.wb, 190, 480),
-    type: d.type === 'wardrobe' || d.type === 'tv' ? d.type : 'kitchen',
-    wstyle: slug(d.wstyle), wlayout: slug(d.wlayout), wfront: slug(d.wfront), wframe: slug(d.wframe), island: slug(d.island),
-    ww: cm(d.ww, 180, 520), wd: cm(d.wd, 180, 460),
-    tvstyle: slug(d.tvstyle), tvwall: slug(d.tvwall), display: slug(d.display), niche: slug(d.niche), tvsize: slug(String(d.tvsize ?? '')),
-    tw: cm(d.tw, 240, 520),
-  };
+  const design = cleanDesign(b.design);
+  // a project: up to three designs (kitchen, wardrobe, TV unit), at most one of each
+  let designs;
+  if (Array.isArray(b.designs)) {
+    const seen = new Set();
+    designs = b.designs.filter((x) => x && typeof x === 'object').map(cleanDesign)
+      .filter((x) => !seen.has(x.type) && seen.add(x.type)).slice(0, 3);
+    if (designs.length < 2) designs = undefined;
+  }
+
 
   let snapshot = '';
   if (typeof b.snapshot === 'string' && b.snapshot.length <= MAX_SNAPSHOT &&
       /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.snapshot)) snapshot = b.snapshot;
 
   if (errors.length) return { ok: false, errors };
-  return { ok: true, order: { name, phone, city, district, area, contactTime, notes, design, snapshot } };
+  return { ok: true, order: { name, phone, city, district, area, contactTime, notes, design, ...(designs ? { designs } : {}), snapshot } };
 }
 
 export function makeOrderId(date = new Date(), rand = Math.random) {

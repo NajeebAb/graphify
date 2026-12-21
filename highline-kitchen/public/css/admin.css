@@ -66,3 +66,4 @@ body.admin { background: #f4efe7; min-height: 100vh; }
   .sync { display: none; }
   .topbar-in { height: auto; padding: 10px 0; flex-wrap: wrap; }
 }
+.d-img.is-proj { aspect-ratio: 4 / 5; object-fit: contain; background: #f7f5f1; }
