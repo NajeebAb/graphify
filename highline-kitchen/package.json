@@ -9,7 +9,7 @@
     "build:hostinger": "node scripts/build-hostinger.mjs"
   },
   "dependencies": {
-    "@netlify/blobs": "^8.1.0"
+    "@netlify/blobs": "^10.7.13"
   },
   "devDependencies": {
     "three": "^0.170.0"
