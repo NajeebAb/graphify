@@ -171,7 +171,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
       onTick: (t) => { const k = easeOut(Math.min(1, t / 2)); real.rise(walls, 0.02 + 0.98 * k); },
       done: () => { real.rise(walls, 1); controls.target.copy(v.t); controls.enabled = true; controls.update(); swaying = true; swayFrom = performance.now(); },
     });
+    move.opening = true;
   }
+  /** A tap during the opening move counts: the walls are up at once and the next move starts from where the camera is. */
+  function cutOpening() { if (move?.opening) { const { done } = move; move = null; done(); } }
 
   // ---- labels (doll view) ----
   const lv = new THREE.Vector3();
@@ -216,7 +219,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const isInside = (p) => p[0] > 0.1 && p[0] < plan.size.W - 0.1 && p[2] > 0.1 && p[2] < plan.size.D - 0.35 && p[1] < 2.6;
 
   function enter(zoneId = null) {
-    if (!plan || move || mode === 'walk') return;
+    cutOpening(); if (!plan || move || mode === 'walk') return;
     const st = standOf(zoneId), p = nearestFree(grid, st.pos[0], st.pos[1], 2.5) || st.pos, pitch = walkPitch(st.pitch);
     const above = [p[0], 4.6, Math.min(p[1] + 1.8, plan.size.D - 0.35)];
     const fast = reducedMotion() ? 0.05 : 1;
@@ -341,7 +344,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   }
   async function tour({ onStep, onEnd } = {}) {
     if (!plan || film) return;
-    if (move) move = null;
+    cutOpening(); if (move) move = null;
     walk.glide = null; walk.keys.clear(); setGyro(false);
     const keys = filmKeys(), rooms = keys.filter((k) => k.room);
     film = { onStep }; onTourEnd = onEnd; let next = 0;
@@ -531,6 +534,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     jumpTo(id) { const z = plan?.zones.find((q) => q.id === id); if (z && mode === 'walk' && !move) glideTo(z.stand.pos[0], z.stand.pos[1], { endYaw: z.stand.yaw, endPitch: walkPitch(z.stand.pitch) }); },
     /** Doll view: move closer to one room, keeping the angle. */
     focus(id) {
+      cutOpening();
       const z = plan?.zones.find((q) => q.id === id); if (!z || mode !== 'doll' || move) return;
       const off = camera.position.clone().sub(controls.target).normalize(), t = new THREE.Vector3((z.x0 + z.x1) / 2, 0.4, plan.size.D / 2);
       const pos = t.clone().addScaledVector(off, dollHome.dist * 0.5);
