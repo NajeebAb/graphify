@@ -32,8 +32,6 @@ const forward = (path, title, label) => writeFileSync(join(OUT, `${path}.html`),
 <body style="font-family:sans-serif;text-align:center;padding:3rem"><a href="${NETLIFY}/${path}">${label}</a></body></html>
 `);
 forward('admin', 'لوحة الطلبات', 'افتح لوحة الطلبات');
-forward('team', 'نظام الشركة', 'افتح نظام الشركة');
-for (const f of ['js/team', 'css/team.css', 'img/team-icons.svg']) rmSync(join(OUT, f), { recursive: true, force: true });
 
 // 3) .htaccess from the redirects in netlify.toml
 const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');

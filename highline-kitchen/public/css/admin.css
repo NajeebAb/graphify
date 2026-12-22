@@ -55,6 +55,7 @@ body.admin { background: #f4efe7; min-height: 100vh; }
 .btn-del { margin-top: 18px; width: 100%; background: none; border: 1px dashed #e3b5ae; color: var(--err); border-radius: 12px; padding: 10px; cursor: pointer; font: inherit; }
 
 @media (max-width: 1000px) {
+  .topbar .top-actions .btn { display: inline-flex; }
   .stats { grid-template-columns: repeat(4, 1fr); }
   .order-row { grid-template-columns: 70px 1fr auto; }
   .o-thumb { width: 70px; }
@@ -62,7 +63,8 @@ body.admin { background: #f4efe7; min-height: 100vh; }
 }
 @media (max-width: 600px) {
   .stats { grid-template-columns: repeat(3, 1fr); }
-  .top-actions .btn { padding: 7px 12px; font-size: .8rem; }
+  .top-actions { width: 100%; margin: 0; }
+  .topbar .top-actions .btn { display: inline-flex; justify-content: center; flex: 1; padding: 9px 10px; font-size: .84rem; white-space: nowrap; } /* the public site hides these on phones; staff need them */
   .sync { display: none; }
   .topbar-in { height: auto; padding: 10px 0; flex-wrap: wrap; }
 }

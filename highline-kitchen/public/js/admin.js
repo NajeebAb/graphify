@@ -1,24 +1,16 @@
-import { describeDesign, describeOrderDesigns, projectTitle } from './designs.js';
+import { describeOrderDesigns, projectTitle } from './designs.js';
 import { CONFIG } from './config.js';
+import { STATUS, localPhone, ordersWorkbook } from './orders-excel.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
-const STATUS = {
-  new: { ar: 'جديد', c: '#e67e22' },
-  contacted: { ar: 'تم التواصل', c: '#2980b9' },
-  scheduled: { ar: 'موعد قياس', c: '#8e44ad' },
-  measured: { ar: 'تم القياس', c: '#16a085' },
-  closed: { ar: 'مكتمل', c: '#2f8f5b' },
-  cancelled: { ar: 'ملغي', c: '#95a5a6' },
-};
 const TOKEN_KEY = 'hk_admin_token';
 let token = localStorage.getItem(TOKEN_KEY) || '';
 let orders = [], filter = 'all', current = null, lastSync = null;
 
 const fmt = new Intl.DateTimeFormat('ar', { calendar: 'gregory', numberingSystem: 'latn', dateStyle: 'medium', timeStyle: 'short' });
 const fmtDate = (iso) => (iso ? fmt.format(new Date(iso)) : '—');
-const localPhone = (p) => (p ? '0' + p.slice(3) : '');
 
 async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
@@ -91,7 +83,7 @@ function render() {
       el('span', { className: 'o-thumb', textContent: o.hasSnapshot ? '🖼️' : '🍳' }),
       el('span', { className: 'o-main' }, el('b', { textContent: o.name }), el('small', { textContent: `${localPhone(o.phone)} • ${o.city}${o.district ? ' - ' + o.district : ''}` })),
       el('span', { className: 'o-meta' }, el('small', { textContent: o.id }), el('small', { textContent: fmtDate(o.createdAt) })),
-      el('span', { className: 'o-design', textContent: o.designs?.length > 1 ? projectTitle(o.designs) : o.design?.style ? describeDesign(o.design) : '—' }),
+      el('span', { className: 'o-design', textContent: o.designs?.length > 1 ? projectTitle(o.designs) : describeOrderDesigns(o) }),
       badge);
     row.addEventListener('click', () => openOrder(o.id));
     box.append(row);
@@ -161,17 +153,11 @@ $('#dDelete').addEventListener('click', async () => {
   } catch (err) { alert('ما انحذف: ' + err.message); }
 });
 
-// ---------- CSV (opens in Excel with Arabic) ----------
-$('#csvBtn').addEventListener('click', () => {
-  const cols = [['id', 'رقم الطلب'], ['createdAt', 'التاريخ'], ['name', 'الاسم'], ['phone', 'الجوال'], ['city', 'المدينة'], ['district', 'الحي'],
-    ['area', 'المساحة م2'], ['contactTime', 'وقت التواصل'], ['design', 'التصميم'], ['status', 'الحالة'], ['measureDate', 'موعد القياس'], ['notes', 'ملاحظات العميل'], ['staffNotes', 'ملاحظات الموظف']];
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [cols.map(([, h]) => cell(h)).join(',')];
-  for (const o of orders) lines.push(cols.map(([k]) => cell(
-    k === 'design' ? describeOrderDesigns(o).replace('—', '') : k === 'status' ? STATUS[o.status]?.ar : k === 'phone' ? localPhone(o.phone) : k === 'createdAt' ? fmtDate(o.createdAt) : o[k])).join(','));
-  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = el('a', { href: URL.createObjectURL(blob), download: `highline-orders-${new Date().toISOString().slice(0, 10)}.csv` });
-  document.body.append(a); a.click(); a.remove();
+// ---------- Excel ----------
+$('#excelBtn').addEventListener('click', () => {
+  const url = URL.createObjectURL(ordersWorkbook(orders));
+  const a = el('a', { href: url, download: `highline-orders-${new Date().toISOString().slice(0, 10)}.xlsx` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
 });
 
 // ---------- boot ----------

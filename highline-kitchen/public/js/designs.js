@@ -257,7 +257,7 @@ export function describeDesign(d) {
 
 // ---------------- projects: several designs (kitchen, wardrobe, TV unit) in one summary and one order ----------------
 export const TYPE_ORDER = ['kitchen', 'wardrobe', 'tv'];
-const TYPE_NAME = { kitchen: 'مطبخ', wardrobe: 'دولاب', tv: 'وحدة تلفزيون' };
+export const TYPE_NAME = { kitchen: 'مطبخ', wardrobe: 'دولاب', tv: 'وحدة تلفزيون' };
 const ltr = (s) => `\u2066${s}\u2069`; // keeps "4.1 × 3.1" in order inside right-to-left text
 const colourShort = (id) => { const c = CABINETS[id]; return !c ? '' : c.mat ? `${MATS[c.mat].nameAr} ${c.nameAr} (${ltr(c.code)})` : `لون ${c.nameAr}`; };
 
@@ -275,7 +275,7 @@ export function summaryLines(d) {
   return { title: 'المطبخ', lines: [`${STYLES[r.style].nameAr} • ${LAYOUTS[r.layout].nameAr} • ${COUNTERS[r.counter].nameAr}`, `${colour} • ${size}`] };
 }
 
-const sortByType = (ds) => [...ds].map((d) => resolveDesign(d)).sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
+export const sortByType = (ds) => [...ds].map((d) => resolveDesign(d)).sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
 /** "مشروع: مطبخ + دولاب + وحدة تلفزيون" for two or more designs, '' otherwise. */
 export const projectTitle = (ds) => (ds && ds.length > 1 ? 'مشروع: ' + sortByType(ds).map((d) => TYPE_NAME[d.type]).join(' + ') : '');
 /** An order's design text: every design of a project numbered, or the single design of an older order. */
