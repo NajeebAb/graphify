@@ -1,14 +1,9 @@
-import { getStore } from '@netlify/blobs';
 import { createOrdersHandler } from '../lib/handlers.mjs';
+import { createPush, orderMessage } from '../lib/push.mjs';
+import { blobs } from '../lib/blobs.mjs';
 
-const blobStore = () => getStore({ name: 'orders', consistency: 'strong' });
-const store = {
-  get: (k) => blobStore().get(k, { type: 'json' }),
-  set: (k, v) => blobStore().setJSON(k, v),
-  delete: (k) => blobStore().delete(k),
-  list: async () => (await blobStore().list()).blobs.map((b) => b.key),
-};
-const handle = createOrdersHandler(store, () => Netlify.env.get('ADMIN_PASSWORD'));
+const secret = () => Netlify.env.get('ADMIN_PASSWORD'), push = createPush(blobs('push'), secret);
+const handle = createOrdersHandler(blobs('orders'), secret, (order) => push.notify(orderMessage(order)));
 
 export default async (req, context) => handle(req, context.params);
 

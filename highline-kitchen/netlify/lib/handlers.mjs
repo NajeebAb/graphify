@@ -11,12 +11,12 @@ const corsFor = (req) => {
   return ORDER_ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : null;
 };
 
-/** store: { get(key) -> obj|null, set(key, obj), list() -> keys[], delete(key) } */
-export function createOrdersHandler(store, getSecret) {
-  const authed = (req) => {
-    const h = req.headers.get('authorization') || '';
-    return verifyToken(h.replace(/^Bearer\s+/i, ''), getSecret());
-  };
+/** Is this request from someone who signed in to the dashboard? */
+export const isStaff = (req, getSecret) => verifyToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), getSecret());
+
+/** store: { get(key) -> obj|null, set(key, obj), list() -> keys[], delete(key) }; onNew(order) is told about every new order, after it is kept */
+export function createOrdersHandler(store, getSecret, onNew) {
+  const authed = (req) => isStaff(req, getSecret);
 
   const createOrder = async (req) => {
     let body;
@@ -30,6 +30,7 @@ export function createOrdersHandler(store, getSecret) {
     }
     const order = { id: orderId, ...r.order, status: 'new', staffNotes: '', measureDate: '', createdAt: new Date().toISOString() };
     await store.set(orderId, order);
+    if (onNew) { try { await onNew(order); } catch (e) { console.log('onNew failed', e.message); } } // the order is safe already
     return json({ id: orderId }, 201);
   };
 

@@ -129,6 +129,11 @@
     X-Robots-Tag = "noindex"
     Cache-Control = "no-store"
 
+[[headers]]
+  for = "/admin-sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 # The 360 photos are large and rarely change: keep them in the browser for a day, then refresh in the background
 [[headers]]
   for = "/tour/*"

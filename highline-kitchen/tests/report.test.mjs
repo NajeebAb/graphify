@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, monthBefore, monthReport, reportHtml, salesWorkbook } from '../scripts/report-core.mjs';
+import { lastWeekEnd, money, monthBefore, monthReport, reportHtml, reportText, salesWorkbook, weekReport } from '../scripts/report-core.mjs';
 
 const now = new Date('2027-01-01T08:00:00Z'); let k = 0;
 const order = (o) => ({ id: 'HK-' + ++k, createdAt: '2026-12-10T08:00:00Z', name: 'اختبار', phone: '966500000000', city: 'جدة', status: 'new', design: { type: 'kitchen', style: 'modern' }, ...o });
@@ -45,4 +45,20 @@ test('sales count the month an order was finished; a missing or odd price is nam
 test('an empty month and names with markup still give a page', () => {
   assert.match(reportHtml(monthReport([], '2026-12', now)), /ما فيه طلب متأخر/);
   assert.match(reportHtml(monthReport([order({ name: '<img src=x>' })], '2026-12', now)), /&lt;img src=x&gt;/);
+});
+
+test('a week runs Friday to Thursday in Riyadh and is compared with the week before', () => {
+  assert.equal(lastWeekEnd(new Date('2026-12-25T07:00:00Z')), '2026-12-24'); assert.equal(lastWeekEnd(new Date('2026-12-24T12:00:00Z')), '2026-12-17', 'a Thursday that is not over yet'); assert.equal(lastWeekEnd(new Date('2026-12-24T21:30:00Z')), '2026-12-24', 'Friday has begun in Riyadh');
+  const r = weekReport([order({ name: 'أول', createdAt: '2026-12-17T21:00:00Z' }), order({ name: 'آخر', createdAt: '2026-12-24T20:59:00Z' }), order({ createdAt: '2026-12-24T21:00:00Z' }), order({ createdAt: '2026-12-17T20:59:00Z' })], '2026-12-24', new Date('2026-12-25T07:00:00Z'));
+  assert.deepEqual(r.got.map((o) => o.name), ['أول', 'آخر']); assert.equal(r.before, 1); assert.equal(r.period.name, 'الأسبوع من 18 ديسمبر إلى 24 ديسمبر 2026');
+  assert.equal(weekReport([], '2027-01-07', now).period.name, 'الأسبوع من 1 يناير إلى 7 يناير 2027'); assert.equal(weekReport([], '2026-12-31', now).period.has('2027-01-01T08:00:00Z'), false);
+});
+
+test('the weekly page gives every order in full and what the staff did; the month stays one page', () => {
+  const list = [order({ id: 'HK-A', name: 'سارة <b>', notes: 'أبي جزيرة', staffNotes: 'اتصلت', contactTime: 'المساء', area: 14, district: 'السلامة', createdAt: '2026-12-20T15:30:00Z', status: 'scheduled', measureDate: '2026-12-26T17:00', history: [{ status: 'contacted', at: '2026-12-21T09:00:00Z' }, { status: 'scheduled', at: '2026-12-22T09:00:00Z' }] })];
+  const r = weekReport(list, '2026-12-24', new Date('2026-12-25T07:00:00Z')), h = reportHtml(r, '', { 'HK-A': 'data:image/jpeg;base64,AAAA' });
+  for (const part of ['سارة &lt;b&gt;', '0500000000', 'جدة - السلامة', 'أبي جزيرة', 'اتصلت', 'المساء', '14 م²', 'مودرن', 'الأحد 20 ديسمبر، 6:30 م', 'السبت 26 ديسمبر، 5:00 م', 'data:image/jpeg;base64,AAAA', 'وش سووا الموظفين']) assert.ok(h.includes(part), part);
+  assert.equal(r.moved[0].steps.length, 2); assert.ok(!h.includes('الشهر') && !h.includes('undefined')); assert.match(reportText(r), /الأسبوع اللي قبله: 0/);
+  const m = reportHtml(monthReport(list, '2026-12', now)); assert.ok(!m.includes('<article>') && !m.includes('الأسبوع'));
+  assert.match(reportHtml(weekReport([], '2026-12-24', now)), /ما تغيّرت حالة أي طلب هالأسبوع/);
 });

@@ -6,6 +6,10 @@
   <meta name="robots" content="noindex, nofollow">
   <title>لوحة الطلبات | هاي لاين للمطابخ</title>
   <link rel="icon" href="/img/site/icon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/img/site/icon-180.png">
+  <link rel="manifest" href="/admin.webmanifest">
+  <meta name="theme-color" content="#141414">
+  <meta name="apple-mobile-web-app-title" content="طلبات هاي لاين">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -37,6 +41,7 @@
           <span class="sync" id="syncInfo"></span>
           <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button">↻ تحديث</button>
           <button class="btn btn-ghost btn-sm" id="excelBtn" type="button">⇩ تنزيل Excel</button>
+          <button class="btn btn-ghost btn-sm" id="alertBtn" type="button" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span></span></button>
           <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">خروج</button>
         </div>
       </div>
@@ -56,6 +61,13 @@
       <p class="empty" id="empty" hidden>لا توجد طلبات مطابقة.</p>
     </main>
   </section>
+
+  <!-- NEW-ORDER NOTIFICATIONS -->
+  <dialog id="alertDlg" class="alert-dlg" aria-labelledby="alertTitle">
+    <h2 id="alertTitle"></h2>
+    <div id="alertText"></div>
+    <div class="alert-act"><button class="btn btn-gold" id="alertOk" type="button">تمام</button><button class="btn btn-ghost-dark" id="alertOff" type="button" hidden>إيقاف التنبيهات</button></div>
+  </dialog>
 
   <!-- ORDER DRAWER -->
   <dialog id="drawer" class="drawer">

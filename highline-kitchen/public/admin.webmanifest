@@ -1,0 +1,15 @@
+{
+  "name": "طلبات هاي لاين",
+  "short_name": "طلبات هاي لاين",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#141414",
+  "theme_color": "#141414",
+  "icons": [
+    { "src": "/img/site/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/site/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

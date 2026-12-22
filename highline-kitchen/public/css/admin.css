@@ -103,8 +103,20 @@ h1, h2, .logo-text b, .stat b { font-family: Alexandria, var(--font); }
   .badge { font-size: .74rem; padding: 3px 10px; }
   .top-actions { width: 100%; margin: 0; }
   .topbar .top-actions .btn { display: inline-flex; justify-content: center; flex: 1; padding: 9px 10px; font-size: .84rem; white-space: nowrap; } /* the public site hides these on phones; staff need them */
+  .top-actions:has(#alertBtn:not([hidden])) .btn { flex-basis: 40%; }
   .sync { display: none; }
   .topbar-in { height: auto; padding: 10px 0; flex-wrap: wrap; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .o-thumb img { animation: none; } }
 .d-img.is-proj { aspect-ratio: 4 / 5; object-fit: contain; background: #f7f5f1; }
+
+/* new-order notifications */
+#alertBtn { gap: 7px; }
+#alertBtn .ic { width: 17px; height: 17px; }
+#alertBtn.is-on .ic { color: #5fd394; }
+.alert-dlg { border: 0; border-radius: 20px; padding: 26px 24px 22px; width: min(430px, calc(100% - 32px)); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); margin: auto; }
+.alert-dlg::backdrop { background: rgba(15, 14, 12, .55); }
+.alert-dlg h2 { font-size: 1.2rem; margin: 0 0 10px; }
+.alert-dlg p { margin: 0 0 9px; line-height: 1.75; }
+.alert-act { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.alert-act .btn { flex: 1; justify-content: center; }

@@ -1,6 +1,7 @@
 import { describeOrderDesigns, projectTitle, summaryLines, TYPE_NAME } from './designs.js';
 import { CONFIG } from './config.js';
 import { STATUS, localPhone, ordersWorkbook } from './orders-excel.js';
+import { alertsOff, alertsOn, alertsState, onAlert } from './order-alerts.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -43,7 +44,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(res.status === 503 ? 'لم يتم إعداد كلمة المرور على السيرفر (ADMIN_PASSWORD).' : 'كلمة المرور غير صحيحة.');
     token = data.token; localStorage.setItem(TOKEN_KEY, token);
-    $('#pw').value = ''; show('dash'); load();
+    $('#pw').value = ''; show('dash'); load(); alertButton();
   } catch (err) { $('#loginErr').textContent = err.message; $('#loginErr').hidden = false; }
   finally { btn.disabled = false; }
 });
@@ -183,6 +184,26 @@ $('#excelBtn').addEventListener('click', () => {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
 });
 
+// ---------- new-order notifications ----------
+const ALERTS = {
+  on: ['التنبيهات شغّالة', 'تنبيهات الطلبات شغّالة', ['أي طلب جديد من الموقع يوصلك على هذا الجهاز بتفاصيله، حتى لو اللوحة مسكّرة.']],
+  install: ['فعّل التنبيهات', 'خطوة وحدة قبل التنبيهات', ['الآيفون يسمح بالتنبيهات بعد ما تضيف اللوحة للشاشة الرئيسية:', '1. افتح هذي الصفحة في Safari واضغط زر المشاركة.', '2. اختر «إضافة إلى الشاشة الرئيسية».', '3. افتح «طلبات هاي لاين» من الشاشة، وادخل بكلمة المرور، واضغط «فعّل التنبيهات».']],
+  blocked: ['فعّل التنبيهات', 'التنبيهات مقفّلة من الجهاز', ['افتح إعدادات الجهاز، وبعدها التنبيهات (أو إعدادات الموقع في المتصفح)، واسمح لـ«طلبات هاي لاين»، وارجع حدّث الصفحة.']],
+  failed: ['', 'ما قدرنا نفعّل التنبيهات', ['تأكد من الإنترنت وجرّب مرة ثانية. لو تكررت، افتح اللوحة من متصفح Chrome أو Safari.']],
+};
+const alertDlg = $('#alertDlg'), explain = (k) => { $('#alertTitle').textContent = ALERTS[k][1]; $('#alertText').replaceChildren(...ALERTS[k][2].map((t) => el('p', { textContent: t }))); $('#alertOff').hidden = k !== 'on'; if (!alertDlg.open) alertDlg.showModal(); };
+async function alertButton() {
+  const s = await alertsState().catch(() => 'none'), b = $('#alertBtn'); b.hidden = s === 'none'; b.classList.toggle('is-on', s === 'on'); b.lastElementChild.textContent = s === 'on' ? ALERTS.on[0] : 'فعّل التنبيهات'; return s;
+}
+$('#alertBtn').addEventListener('click', async () => {
+  const b = $('#alertBtn'), s = await alertsState().catch(() => 'none'); if (s !== 'off') return ALERTS[s] && explain(s);
+  b.disabled = true;
+  try { await alertsOn(api); explain('on'); } catch (e) { if (e.message !== 'unauthorized') explain(e.message === 'blocked' ? 'blocked' : 'failed'); } finally { b.disabled = false; alertButton(); }
+});
+$('#alertOk').addEventListener('click', () => alertDlg.close());
+$('#alertOff').addEventListener('click', async () => { await alertsOff(api).catch(() => {}); alertDlg.close(); alertButton(); });
+onAlert(async (id) => { if (!token) return; if (alertDlg.open) alertDlg.close(); await load(); openOrder(id); }, () => { if (token && !dlg.open) load(); });
+
 // ---------- boot ----------
-if (token) { show('dash'); load(); } else show('login');
+if (token) { show('dash'); load(); alertButton(); } else show('login');
 setInterval(() => { if (token && !document.hidden && !dlg.open) load(); }, 60_000);

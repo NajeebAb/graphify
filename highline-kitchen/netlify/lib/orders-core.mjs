@@ -114,6 +114,8 @@ export function applyUpdate(order, patch = {}) {
       throw new Error('bad date');
     next.measureDate = m;
   }
+  // the owner was told about this order: not a staff edit, so its times stay as they are
+  if (patch.told === true) { next.toldAt = order.toldAt || at; if (Object.keys(patch).length === 1) return next; }
   next.updatedAt = at;
   return next;
 }

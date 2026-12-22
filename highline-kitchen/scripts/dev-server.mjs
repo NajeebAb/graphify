@@ -4,14 +4,16 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { createOrdersHandler, createLoginHandler } from '../netlify/lib/handlers.mjs';
+import { createPush, orderMessage } from '../netlify/lib/push.mjs';
 
 const root = new URL('../public/', import.meta.url).pathname;
 const mem = new Map();
 const store = { get: async (k) => mem.get(k) ?? null, set: async (k, v) => void mem.set(k, v),
   delete: async (k) => void mem.delete(k), list: async () => [...mem.keys()] };
 const secret = () => process.env.ADMIN_PASSWORD || 'admin';
-const orders = createOrdersHandler(store, secret), login = createLoginHandler(secret);
-const types = { '.bin': 'application/octet-stream', '.json': 'application/json',  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+const mem2 = new Map(), push = createPush({ get: async (k) => mem2.get(k) ?? null, set: async (k, v) => void mem2.set(k, v), add: async (k, v) => !mem2.has(k) && !!mem2.set(k, v), delete: async (k) => void mem2.delete(k), list: async () => [...mem2.keys()] }, secret);
+const orders = createOrdersHandler(store, secret, (o) => push.notify(orderMessage(o))), login = createLoginHandler(secret);
+const types = { '.bin': 'application/octet-stream', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 export const forms = [];
 
 const server = createServer(async (req, res) => {
@@ -21,6 +23,7 @@ const server = createServer(async (req, res) => {
   const toWeb = () => new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body });
   const send = async (r) => { res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer())); };
   try {
+    if (url.pathname === '/api/push') return send(await push.handle(toWeb()));
     if (url.pathname === '/api/login') return send(await login(toWeb()));
     const m = url.pathname.match(/^\/api\/orders(?:\/([^/]+))?$/);
     if (m) return send(await orders(toWeb(), m[1] ? { id: decodeURIComponent(m[1]) } : {}));
