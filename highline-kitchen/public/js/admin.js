@@ -1,4 +1,4 @@
-import { describeOrderDesigns, projectTitle } from './designs.js';
+import { describeOrderDesigns, projectTitle, summaryLines, TYPE_NAME } from './designs.js';
 import { CONFIG } from './config.js';
 import { STATUS, localPhone, ordersWorkbook } from './orders-excel.js';
 
@@ -11,6 +11,17 @@ let orders = [], filter = 'all', current = null, lastSync = null;
 
 const fmt = new Intl.DateTimeFormat('ar', { calendar: 'gregory', numberingSystem: 'latn', dateStyle: 'medium', timeStyle: 'short' });
 const fmtDate = (iso) => (iso ? fmt.format(new Date(iso)) : '—');
+const clock = new Intl.DateTimeFormat('ar', { numberingSystem: 'latn', timeStyle: 'short' }), short = new Intl.DateTimeFormat('ar', { calendar: 'gregory', numberingSystem: 'latn', weekday: 'long', day: 'numeric', month: 'numeric' });
+/** "اليوم 2:16 م", "أمس 9:40 ص", or the date. */
+function when(iso) {
+  const d = new Date(iso), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? 'اليوم ' + clock.format(d) : days === 1 ? 'أمس ' + clock.format(d) : fmtDate(iso);
+}
+/** What the customer wants, in two short lines. */
+function wish(o) {
+  if (o.designs?.length > 1) return [projectTitle(o.designs).replace('مشروع: ', ''), `مشروع فيه ${o.designs.length === 2 ? 'تصميمين' : o.designs.length + ' تصاميم'}`];
+  const d = o.design; if (!d?.style && !d?.type) return ['—', '']; return [TYPE_NAME[d.type || 'kitchen'], summaryLines(d).lines[0]];
+}
 
 async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
@@ -22,7 +33,7 @@ async function api(path, opts = {}) {
 
 // ---------- auth ----------
 function show(view) { $('#loginView').hidden = view !== 'login'; $('#dashView').hidden = view !== 'dash'; }
-function logout() { token = ''; localStorage.removeItem(TOKEN_KEY); show('login'); setTimeout(() => $('#pw').focus(), 50); }
+function logout() { token = ''; pics.clear(); localStorage.removeItem(TOKEN_KEY); show('login'); setTimeout(() => $('#pw').focus(), 50); }
 $('#logoutBtn').addEventListener('click', logout);
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -36,6 +47,15 @@ $('#loginForm').addEventListener('submit', async (e) => {
   } catch (err) { $('#loginErr').textContent = err.message; $('#loginErr').hidden = false; }
   finally { btn.disabled = false; }
 });
+
+// ---------- the customers' design pictures ----------
+const pics = new Map(); // order id → picture; the list fetches one only when its row comes into view
+const near = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { near.unobserve(e.target); picture(e.target); } }, { rootMargin: '200px' });
+async function picture(box) {
+  const id = box.dataset.id;
+  try { if (!pics.has(id)) pics.set(id, (await api('/api/orders/' + encodeURIComponent(id))).order.snapshot || ''); } catch { return; }
+  if (pics.get(id)) box.replaceChildren(el('img', { src: pics.get(id), alt: '' }));
+}
 
 // ---------- list ----------
 async function load() {
@@ -61,7 +81,7 @@ function render() {
     b.addEventListener('click', () => { filter = k; render(); });
     stats.append(b);
   }
-  document.title = (counts.new ? `(${counts.new}) ` : '') + 'لوحة الطلبات | هايلاين كتشن';
+  document.title = (counts.new ? `(${counts.new}) ` : '') + 'لوحة الطلبات | هاي لاين للمطابخ';
   $('#syncInfo').textContent = lastSync ? 'آخر تحديث ' + lastSync.toLocaleTimeString('ar', { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' }) : '';
 
   // rows
@@ -73,20 +93,22 @@ function render() {
   if (sort === 'old') list = [...list].reverse();
   if (sort === 'measure') list = [...list].sort((a, b) => (a.measureDate || '9999').localeCompare(b.measureDate || '9999'));
 
-  const box = $('#orders'); box.replaceChildren();
+  const box = $('#orders'); near.disconnect(); box.replaceChildren();
   $('#empty').hidden = list.length > 0;
   $('#empty').textContent = orders.length ? 'لا توجد طلبات مطابقة.' : 'لا توجد طلبات بعد — أول طلب يوصل من الموقع بيظهر هنا.';
   for (const o of list) {
     const st = STATUS[o.status] || STATUS.new;
     const badge = el('span', { className: 'badge', textContent: st.ar }); badge.style.setProperty('--c', st.c);
+    const thumb = el('span', { className: 'o-thumb' + (o.designs?.length > 1 ? ' is-proj' : '') }), [what, detail] = wish(o), at = o.measureDate && new Date(o.measureDate), visit = at ? `${short.format(at)}، ${clock.format(at)}` : ''; thumb.dataset.id = o.id; thumb.innerHTML = `<svg class="ic"><use href="/img/icons.svg#i-${{ wardrobe: 'wardrobe', tv: 'tv' }[o.design?.type] || 'kitchen'}"/></svg>`;
     const row = el('button', { className: 'order-row' + (o.status === 'new' ? ' is-new' : ''), type: 'button' },
-      el('span', { className: 'o-thumb', textContent: o.hasSnapshot ? '🖼️' : '🍳' }),
+      thumb,
       el('span', { className: 'o-main' }, el('b', { textContent: o.name }), el('small', { textContent: `${localPhone(o.phone)} • ${o.city}${o.district ? ' - ' + o.district : ''}` })),
-      el('span', { className: 'o-meta' }, el('small', { textContent: o.id }), el('small', { textContent: fmtDate(o.createdAt) })),
-      el('span', { className: 'o-design', textContent: o.designs?.length > 1 ? projectTitle(o.designs) : describeOrderDesigns(o) }),
-      badge);
+      el('span', { className: 'o-design' }, el('b', { textContent: what }), el('small', { textContent: detail })),
+      el('span', { className: 'o-meta' }, el('small', { textContent: when(o.createdAt) }), el('small', { className: 'o-id', textContent: o.id }), ...(visit ? [el('small', { className: 'o-visit', textContent: 'القياس: ' + visit })] : [])),
+      el('span', { className: 'o-state' }, badge, ...(visit ? [el('small', { textContent: visit })] : [])));
     row.addEventListener('click', () => openOrder(o.id));
     box.append(row);
+    if (pics.has(o.id)) picture(thumb); else if (o.hasSnapshot) near.observe(thumb);
   }
 }
 
@@ -108,6 +130,7 @@ async function openOrder(id) {
   try {
     const { order } = await api('/api/orders/' + encodeURIComponent(id));
     if (current !== id) return;
+    pics.set(id, order.snapshot || '');
     if (order.snapshot) { $('#dImg').src = order.snapshot; $('#dImg').hidden = false; $('#dImg').classList.toggle('is-proj', order.designs?.length > 1); }
   } catch {}
 }
