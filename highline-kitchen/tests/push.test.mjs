@@ -44,7 +44,7 @@ test('an order is kept and answered whatever happens to the notification', async
 test('phones that switched off are forgotten; one that cannot be reached is not saved', async () => {
   const store = memStore(), p = phone(); let status = 201; const push = createPush(store, secret, async () => new Response(null, { status }));
   await push.handle(req('POST', { subscription: p.sub })); status = 410; assert.equal(await push.notify({ title: 'x' }), 0); assert.deepEqual([...store.m.keys()], ['keys']);
-  status = 403; assert.equal((await push.handle(req('POST', { subscription: p.sub }))).status, 502); assert.deepEqual([...store.m.keys()], ['keys']);
+  status = 403; const no = await push.handle(req('POST', { subscription: p.sub })); assert.equal(no.status, 502); assert.equal((await no.json()).answer, 403, 'the reason is passed on'); assert.deepEqual([...store.m.keys()], ['keys']);
   status = 201; await push.handle(req('POST', { subscription: p.sub })); assert.equal((await push.handle(req('DELETE', { subscription: p.sub }))).status, 200); assert.deepEqual([...store.m.keys()], ['keys']);
 });
 
