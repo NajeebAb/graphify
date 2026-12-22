@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dirOf, anglesOf, uvOf, dirAt, turn, depthMap, roomMesh, bestLink, route } from '../public/js/3d/pano.js';
+import { dirOf, anglesOf, uvOf, dirAt, turn, depthMap, roomMesh, bestLink, route, openness } from '../public/js/3d/pano.js';
 
 const close = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
 
@@ -77,6 +77,11 @@ test('tour map: each link has a clear line of sight, and each detail tag can be 
   const maps = Object.fromEntries(ids.map((id) => [id, depthOf(id)]));
   for (const id of ids) for (const to of TOUR.points[id].links) assert.ok(maps[id].sees(eyeOf(id), eyeOf(to)), `${id} -> ${to} is blocked`);
   for (const t of TOUR.tags) { const from = ids.filter((id) => maps[id].sees(eyeOf(id), t.at, 0.25) && Math.hypot(t.at[0] - eyeOf(id)[0], t.at[1] - 1.52, t.at[2] - eyeOf(id)[2]) < (t.reach || 5.2)); assert.ok(from.length >= 2, `${t.id}: seen from ${from}`); }
+});
+test('walks: a bare wall ahead is noticed, an open view is left alone', () => {
+  const maps = Object.fromEntries(ids.map((id) => [id, depthOf(id)])), P = TOUR.points, end = (a, b) => openness(maps[b], eyeOf(b), Math.atan2(-(P[b].x - P[a].x), -(P[b].z - P[a].z)));
+  assert.ok(end('cook', 'dining') < 2, `cook -> dining ${end('cook', 'dining')}`); // the side wall behind the dining table
+  assert.ok(end('hall', 'kitchen') > 2); assert.ok(end('closet', 'living') > 3);
 });
 test('tour files: every photo exists for day and evening in every size', () => {
   for (const id of ids) for (const mood of ['day', 'evening']) for (const s of ['s', ...TOUR.sizes.map((x) => x.id)]) assert.ok(existsSync(new URL(`${s}/${mood}_${id}.webp`, dir)), `${s}/${mood}_${id}`);

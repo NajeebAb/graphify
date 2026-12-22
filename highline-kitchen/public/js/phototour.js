@@ -2,7 +2,7 @@
 // Each photo carries a distance map, so going from one to the next is a real move through the room (both photos are
 // projected on the room's shape and the camera travels between them), not a cut from picture to picture.
 import * as THREE from '/vendor/three.module.min.js';
-import { dirOf, anglesOf, turn, depthMap, roomMesh, bestLink, route } from './3d/pano.js';
+import { dirOf, anglesOf, turn, depthMap, roomMesh, bestLink, route, openness } from './3d/pano.js';
 import { damp, smoothstep } from './3d/camrig.js';
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -153,6 +153,9 @@ export function createPhotoTour(canvas, data, { base = '/tour/', mood: mood0 = '
   function arrive() {
     const g = going; cur = g.to; mood = g.mood; pos.copy(g.dest); put(A, cur, mood); layMarks(); going = null;
     if (g.view) { yaw = g.y0 + g.dy; pitch = g.p0 + g.dp; tyaw = yaw; tpitch = pitch; }
+    // a walk keeps the walking direction; when that ends in front of a bare wall, turn gently to what this spot is for
+    const m = depths.get(cur)?.map;
+    if (!g.view && g.from.distanceTo(g.dest) > 0.01 && !autop && !gyro && !drag && !keys.size && m && openness(m, eyeOf(cur), yaw) < 2) { const v = lookAngles(cur), far = Math.abs(turn(yaw, v.yaw)); if (far > 0.4) glideView(v, 1.1 + far * 0.55); }
     trim(); preload(); onPoint?.(cur); dirty = true; g.done?.(true);
   }
   /** Go to any photo by walking the links. */

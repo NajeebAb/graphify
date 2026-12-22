@@ -51,6 +51,11 @@ export function roomMesh(depth, eye, cols = 256, rows = 128) {
   return { position, weight, index };
 }
 
+/** How far the view reaches before something blocks it, in metres: the middle one of five level looks across 50 degrees. */
+export function openness(map, eye, yaw) {
+  const d = [-0.44, -0.22, 0, 0.22, 0.44].map((a) => { const p = map.hit(eye, dirOf(yaw + a, 0)); return Math.hypot(p[0] - eye[0], p[2] - eye[2]); });
+  return d.sort((x, y) => x - y)[2];
+}
 /** The best next photo for a click: near the clicked floor spot, and roughly in the direction looked at. */
 export function bestLink(points, from, links, target) {
   const a = points[from], want = Math.atan2(target[0] - a.x, target[1] - a.z), reach = Math.hypot(target[0] - a.x, target[1] - a.z);
