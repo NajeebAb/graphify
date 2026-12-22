@@ -23,14 +23,17 @@ const cfg = readFileSync(cfgPath, 'utf8');
 if (!cfg.includes("api: '',")) throw new Error('config.js: api line not found');
 writeFileSync(cfgPath, cfg.replace("api: '',", `api: '${NETLIFY}',`));
 
-// 2) the dashboard lives on Netlify; /admin here just forwards to it
-writeFileSync(join(OUT, 'admin.html'), `<!DOCTYPE html>
+// 2) the staff pages live on Netlify next to their data; here they only forward to it
+const forward = (path, title, label) => writeFileSync(join(OUT, `${path}.html`), `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<title>لوحة الطلبات | هاي لاين للمطابخ</title>
-<meta http-equiv="refresh" content="0; url=${NETLIFY}/admin">
-<script>location.replace('${NETLIFY}/admin' + location.hash);</script></head>
-<body style="font-family:sans-serif;text-align:center;padding:3rem"><a href="${NETLIFY}/admin">افتح لوحة الطلبات</a></body></html>
+<title>${title} | هاي لاين للمطابخ</title>
+<meta http-equiv="refresh" content="0; url=${NETLIFY}/${path}">
+<script>location.replace('${NETLIFY}/${path}' + location.search + location.hash);</script></head>
+<body style="font-family:sans-serif;text-align:center;padding:3rem"><a href="${NETLIFY}/${path}">${label}</a></body></html>
 `);
+forward('admin', 'لوحة الطلبات', 'افتح لوحة الطلبات');
+forward('team', 'نظام الشركة', 'افتح نظام الشركة');
+for (const f of ['js/team', 'css/team.css', 'img/team-icons.svg']) rmSync(join(OUT, f), { recursive: true, force: true });
 
 // 3) .htaccess from the redirects in netlify.toml
 const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');

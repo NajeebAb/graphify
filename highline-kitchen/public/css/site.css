@@ -115,6 +115,7 @@ p { margin: 0; }
 .foot-contact li { display: flex; gap: 10px; align-items: flex-start; }
 .foot-contact .ic { width: 18px; height: 18px; color: var(--red); margin-top: 5px; }
 .copy { margin-top: 60px; padding: 22px 0; border-top: 1px solid rgba(255, 255, 255, .08); display: flex; justify-content: space-between; gap: 16px; font-size: .88rem; flex-wrap: wrap; }
+.copy .staff { color: inherit; opacity: .7; margin-inline-start: auto; } .copy .staff:hover { opacity: 1; }
 
 /* ---------- floating + mobile bar ---------- */
 .wa-float { position: fixed; bottom: 24px; left: 24px; z-index: 55; width: 60px; height: 60px; border-radius: 50%; background: #1fae5b; color: #fff; display: grid; place-items: center; box-shadow: 0 14px 30px -8px rgba(31, 174, 91, .7); transition: transform .25s; }

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /team
 
 Sitemap: https://highline-kitchen.com/sitemap.xml

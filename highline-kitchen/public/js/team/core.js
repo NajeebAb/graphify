@@ -9,7 +9,7 @@ const fail = (code, info) => { throw new OpError(code, info); };
 const need = (ok, code = 'forbidden') => { if (!ok) fail(code); };
 
 // ---------------- values ----------------
-const digits = (s) => String(s).replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06f0-\u06f9]/g, (d) => d.charCodeAt(0) - 0x6f0).replace(/\u066b/g, '.').replace(/[\u066c,]/g, '');
+export const digits = (s) => String(s).replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06f0-\u06f9]/g, (d) => d.charCodeAt(0) - 0x6f0).replace(/\u066b/g, '.').replace(/[\u066c,]/g, '');
 export function phone(v) {
   let d = digits(v ?? '').replace(/[^\d]/g, '');
   if (!d) return '';
@@ -22,7 +22,9 @@ const text = (max, min = 0) => (v) => { const s = String(v ?? '').replace(/[\u00
 const oneOf = (map, empty = true) => (v) => { if ((v === '' || v == null) && empty) return ''; if (!Object.hasOwn(map, v)) fail('bad_choice'); return v; };
 const day = (v) => { const s = digits(v ?? '').trim().replace(/\//g, '-'); if (!s) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s)) || new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) !== s) fail('bad_date'); return s; };
 const stamp = (v) => { if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v || '') || isNaN(Date.parse(v))) fail('bad_date'); return v; };
-export const money = (v, { min = 0, max = 1e8 } = {}) => { const n = typeof v === 'number' ? v : Number(digits(v ?? '').replace(/[^\d.\-]/g, '') || 0); if (!Number.isFinite(n) || n < min || n > max) fail('bad_number'); return r2(n); };
+/** The amount in what someone typed or pasted: «12,500.50 ر.س», «٢٬٥٠٠», «SAR 7 800», «(300)». undefined when there is none. */
+export const amount = (v) => { const m = /-?\d[\d\s]*(?:\.\d+)?|-?\.\d+/.exec(digits(v ?? '').replace(/[\u200e\u200f\u061c]/g, '').trim().replace(/^\((.*)\)$/, '-$1')); return m ? Number(m[0].replace(/\s/g, '')) : undefined; };
+export const money = (v, { min = 0, max = 1e8 } = {}) => { const n = typeof v === 'number' ? v : v == null || v === '' ? 0 : amount(v); if (!Number.isFinite(n) || n < min || n > max) fail('bad_number'); return r2(n); };
 const num = (min, max) => (v) => money(v, { min, max });
 const list = (map) => (v) => { const a = [...new Set(Array.isArray(v) ? v : String(v ?? '').split(','))].filter(Boolean); if (a.some((x) => !Object.hasOwn(map, x))) fail('bad_choice'); return a; };
 const flag = (v) => !!v;

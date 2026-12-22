@@ -15,6 +15,11 @@
   to = "/admin.html"
   status = 200
 
+[[redirects]]
+  from = "/team"
+  to = "/team.html"
+  status = 200
+
 # Old WordPress addresses (highline-kitchen.com) -> new pages, so saved links and Google results keep working
 
 [[redirects]]
@@ -117,3 +122,31 @@
   [headers.values]
     X-Robots-Tag = "noindex"
     Cache-Control = "no-store"
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/team"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+
+[[headers]]
+  for = "/team.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+
+# The 360 photos are large and rarely change: keep them in the browser for a day, then refresh in the background
+[[headers]]
+  for = "/tour/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=2592000"

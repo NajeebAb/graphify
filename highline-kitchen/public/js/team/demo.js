@@ -1,0 +1,53 @@
+// The "look around" mode (/team?demo=1): the real rules engine over invented records, in this browser only. Nothing is sent or saved anywhere.
+import { applyOp, snapshot, memoryDb } from './core.js';
+import { DEFAULT_SETTINGS, STEPS, STAGE } from './model.js';
+import { makePlan, quoteTotals, today, addDays, r2 } from './calc.js';
+let seed = 20240611; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), pick = (a) => a[Math.floor(rnd() * a.length)], int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const U = (id, name, role, title, pct, target) => ({ id, name, username: id, role, title, pct, target, phone: '', active: true, sv: 1, createdAt: addDays(today(), -500) });
+const USERS = [U('d-owner', 'ماجد (المدير)', 'owner', 'المدير العام', 0, 0), U('d-ops', 'هاني', 'manager', 'مدير العمليات', 1, 0), U('d-sale1', 'ريان', 'sales', 'مستشار مبيعات', 3, 140000), U('d-sale2', 'لينا', 'sales', 'مستشارة مبيعات', 3, 140000), U('d-sale3', 'بدر', 'sales', 'مستشار مبيعات', 2.5, 100000), U('d-acc', 'وائل', 'accountant', 'محاسب', 0, 0), U('d-des1', 'دانة', 'designer', 'مصممة داخلية', 0, 0), U('d-des2', 'فارس', 'designer', 'مهندس قياس', 0, 0), U('d-ins1', 'فريق التركيب أ', 'installer', 'فني تركيب أول', 0, 0), U('d-ins2', 'فريق التركيب ب', 'installer', 'فني تركيب', 0, 0)];
+const FIRST = ['أبو فيصل', 'أم سلطان', 'أبو ناصر', 'أم ريم', 'أبو يزن', 'أم جود', 'أبو تركي', 'أم لمى', 'أبو وليد', 'أم عمر', 'أبو راكان', 'أم دانية', 'أبو سيف', 'أم الجوهرة', 'أبو نواف', 'أم حاتم'], AREA = ['أبحر الشمالية', 'الشاطئ', 'الروضة', 'السلامة', 'المحمدية', 'الحمدانية', 'النعيم', 'الزهراء', 'البساتين', 'الخالدية', 'الفيصلية', 'المرجان', 'أبحر الجنوبية', 'الصفا'];
+const SRC = ['design3d', 'design3d', 'site', 'whatsapp', 'whatsapp', 'whatsapp', 'showroom', 'showroom', 'referral', 'referral', 'instagram', 'instagram', 'tiktok', 'snapchat', 'google', 'call'];
+const LINES = { kitchen: [['خزائن سفلية ألمنيوم كامل مع مفصلات هيدروليك', 'lm', 1450, 2100], ['خزائن علوية حتى السقف', 'lm', 1050, 1500], ['سطح كوارتز سماكة 2 سم مع التركيب', 'lm', 650, 980], ['جزيرة وسطية مع تمديدات', 'job', 7800, 14500]], wardrobe: [['دولاب حتى السقف بأبواب مفصلية وإضاءة داخلية', 'm2', 780, 1150], ['أدراج داخلية ناعمة الإغلاق', 'pc', 260, 390]], dressing: [['غرفة ملابس مفتوحة مع واجهات زجاج', 'm2', 980, 1450], ['جزيرة إكسسوارات بسطح زجاجي', 'job', 5200, 8900]], tv: [['وحدة تلفزيون معلقة مع ألواح خشبية وإضاءة', 'job', 6200, 13500]], vanity: [['مغسلة معلقة مع خزانة وسطح صوليد سيرفس', 'job', 3400, 6200]] };
+const T = (d, h = 9, m = 0) => { const t = `${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`, now = Date.now(); return Date.parse(t) < now ? t : new Date(now - (h * 60 + m) * 9e3).toISOString(); }; // nothing in the sample has happened later than now
+
+function build() {
+  const D = today(), P = {}, E = {}, K = {}, X = {}, Y = {}; let q = 0, c = 0, r = 0, s = 0;
+  const no = (k, n, d) => `${k}-${d.slice(0, 4)}-${String(n).padStart(4, '0')}`;
+  for (let i = 0; i < 128; i++) {
+    const age = Math.round(((127 - i) / 127) ** 1.7 * 350), born = addDays(D, -age), prod = pick([['kitchen'], ['kitchen'], ['kitchen'], ['kitchen', 'wardrobe'], ['wardrobe'], ['dressing'], ['tv'], ['kitchen', 'tv'], ['wardrobe', 'dressing'], ['vanity']]), source = pick(SRC), owner = pick(['d-sale1', 'd-sale1', 'd-sale2', 'd-sale2', 'd-sale3']);
+    const p = { id: 'dp' + i, no: no('M', i + 1, born), stage: 'new', stageAt: { new: T(born, int(7, 17)) }, createdAt: T(born, int(7, 17), int(0, 59)), name: `${pick(FIRST)}`, phone: '96650000' + String(1000 + i).slice(-4), city: rnd() < .86 ? 'جدة' : pick(['مكة المكرمة', 'الطائف', 'ينبع']), district: pick(AREA), products: prod, area: prod.includes('kitchen') ? int(12, 34) : 0, source, priority: rnd() < .12 ? 'high' : 'normal', owner, designer: '', installer: '', value: 0, quotes: [], plan: [], receipts: [], costs: [], steps: {}, notes: '', hist: [{ at: T(born), by: source === 'site' || source === 'design3d' ? '' : owner, t: source === 'site' || source === 'design3d' ? 'order' : 'add' }] };
+    const go = (st, day, by = owner) => { p.hist.push({ at: T(day, int(8, 18), int(0, 59)), by, t: 'edit', c: [['stage', p.stage, st]] }); p.stage = st; p.stageAt[st] = T(day, 12); };
+    const step = [0, int(0, 2), int(1, 6), int(2, 8), int(1, 5), int(2, 14)], win = rnd() < .5, stop = win ? 9 : int(1, 5); let day = born;
+    for (const [k, st] of ['contacted', 'visit', 'measured', 'quoted'].entries()) {
+      day = addDays(day, step[k + 1]); if (day > D || k + 1 >= stop + (win ? 0 : 0) && !win && k + 1 > stop) break; if (!win && k >= stop) break;
+      if (st === 'visit') p.designer = pick(['d-des1', 'd-des2']); go(st, day, st === 'measured' ? p.designer : owner);
+      if (st === 'quoted') { const lines = prod.flatMap((x) => LINES[x].filter((_, n) => n < 2 || rnd() < .6)).map(([d, unit, a, b]) => ({ d, unit, qty: unit === 'job' ? 1 : unit === 'pc' ? int(3, 9) : r2(int(12, 32) / 2), price: Math.round((a + rnd() * (b - a)) / 10) * 10 })); q++; p.quotes.push({ id: 'q' + i, no: no('Q', q, day), at: day, by: owner, status: 'sent', sentAt: day, lines, disc: pick([0, 0, 3, 5]), discPct: true, vat: 0, days: 14, note: '' }); p.hist.push({ at: T(day, 15), by: owner, t: 'quote.sent', m: 1, ref: p.quotes[0].no }); }
+    }
+    if (win && p.stage === 'quoted') {
+      const at = addDays(day, step[5]);
+      if (at <= D) {
+        const qt = p.quotes[0], t = quoteTotals(qt); qt.status = 'accepted'; c++; Object.assign(p, { value: t.total, vat: 0, contractAt: at, contractNo: no('C', c, at), promiseAt: addDays(at, 45), plan: makePlan(t.total, DEFAULT_SETTINGS.plan, at), commPct: USERS.find((u) => u.id === owner).pct, installer: pick(['d-ins1', 'd-ins2']) }); go('contract', at); p.hist.push({ at: T(at, 16), by: owner, t: 'contract', c: [['value', 0, t.total]], m: 1, ref: p.contractNo });
+        const pace = 34 + int(0, 22), done = Math.min(1, (Date.parse(D) - Date.parse(at)) / 864e5 / pace), slow = rnd();
+        for (const x of p.plan) { const on = addDays(x.due, slow < .16 ? int(12, 50) : int(-1, 5)); if (on <= D && (slow > .06 || x.id === 'i1')) { r++; p.receipts.push({ id: 'r' + r, no: no('R', r, on), at: on < at ? at : on, amount: x.amount, method: pick(['transfer', 'transfer', 'mada', 'cash']), ref: '', note: x.label, by: 'd-acc' }); p.hist.push({ at: T(on < at ? at : on, 13), by: 'd-acc', t: 'receipt', c: [['paid', '', x.amount]], m: 1, ref: no('R', r, on) }); } }
+        for (const [cat, share, when] of [['material', .33, 6], ['hardware', .09, 8], ['counter', .1, 16], ['labor', .12, 24], ['install', .05, 36], ['transport', .015, 34]]) { const on = addDays(at, when); if (on <= D) p.costs.push({ id: 'c' + i + cat, at: on, cat, desc: '', amount: Math.round(t.total * share * (.85 + rnd() * .3)), by: 'd-acc' }); }
+        let w = 0; for (const x of STEPS) { w += x.w; if (w / 100 <= done + .001) p.steps[x.id] = addDays(at, Math.round((w / 100) * pace)); }
+        const st = p.steps.handover ? 'delivered' : p.steps.shipped ? 'install' : p.steps.drawings ? 'production' : 'contract'; if (st !== 'contract') { if (st !== 'production') { p.stageAt.production = T(p.steps.drawings); } go(st, p.steps.handover || p.steps.shipped || p.steps.drawings, p.installer); if (st === 'delivered') p.deliveredAt = p.steps.handover; }
+      }
+    } else if (!win && age > 32) { p.lostWhy = pick(['price', 'price', 'competitor', 'delay', 'noreply', 'noreply', 'scope']); go('lost', addDays(day, Math.min(int(6, 18), Math.max(0, age - 1)))); }
+    if (STAGE[p.stage].i < 5) { p.nextAt = addDays(D, int(-3, 6)); p.nextNote = pick(['متابعة العرض', 'تأكيد موعد القياس', 'إرسال التصميم المعدّل', 'الرد على الاستفسار عن الألوان']); }
+    P[p.id] = p;
+  }
+  const live = Object.values(P), byStage = (...a) => live.filter((p) => a.includes(p.stage)); let e = 0; const ev = (type, p, userId, d, h, mins, status = 'planned', note = '') => { e++; E['e' + e] = { id: 'e' + e, type, projectId: p.id, userId, start: `${d}T${String(h).padStart(2, '0')}:00`, mins, note, status, by: 'd-ops', createdAt: T(addDays(D, -4)) }; };
+  byStage('visit', 'contacted').slice(0, 9).forEach((p, i) => { p.designer ||= pick(['d-des1', 'd-des2']); ev('visit', p, p.designer, addDays(D, i - 1), 9 + ((i * 3) % 9), 90, i ? 'planned' : 'done'); });
+  byStage('install').forEach((p, i) => { ev('install', p, p.installer, addDays(D, i - 1), 8, 480); }); byStage('production').slice(0, 5).forEach((p, i) => ev('delivery', p, p.installer, addDays(D, 3 + i * 2), 10, 120));
+  byStage('quoted').slice(0, 5).forEach((p, i) => ev('showroom', p, p.owner, addDays(D, i), 17 + (i % 3), 60));
+  for (const [i, p] of byStage('delivered').slice(0, 7).entries()) { s++; const done = i > 2; K['t' + s] = { id: 't' + s, no: no('S', s, D), projectId: p.id, openedAt: addDays(D, -i * 5 - 1), by: 'd-ops', userId: p.installer, title: pick(['ضبط مفصلة باب علوي', 'درج لا يغلق بنعومة', 'تبديل وحدة إضاءة داخلية', 'معجون حول حافة السطح']), desc: '', status: done ? 'done' : i ? 'planned' : 'open', prio: i ? 'normal' : 'high', fix: done ? 'تمت الزيارة والمعالجة في الموقع' : '', closedAt: done ? addDays(D, -i * 5 + 2) : '' }; if (!done && i) ev('service', p, p.installer, addDays(D, i), 16, 60); }
+  let n = 0; for (let m = 0; m < 12; m++) for (const [cat, a, dd] of [['rent', 14000, 2], ['salary', 46500, 27], ['marketing', 7200, 9], ['utilities', 1900, 14], ['fuel', 2300, 18]]) { const base = new Date(Date.UTC(+D.slice(0, 4), +D.slice(5, 7) - 1 - m, dd)).toISOString().slice(0, 10); if (base <= D) { n++; X['x' + n] = { id: 'x' + n, at: base, cat, desc: '', amount: Math.round(a * (cat === 'rent' || cat === 'salary' ? 1 : .8 + rnd() * .5)), by: 'd-acc' }; } }
+  for (const [i, u] of ['d-sale1', 'd-sale2', 'd-sale3'].entries()) Y['y' + i] = { id: 'y' + i, userId: u, at: addDays(D, -31), amount: [9500, 8200, 4100][i], note: 'صرف عمولة', by: 'd-acc' };
+  return { project: P, user: Object.fromEntries(USERS.map((u) => [u.id, u])), event: E, ticket: K, expense: X, payout: Y, sys: { settings: { ...DEFAULT_SETTINGS, monthTarget: 380000 }, count: Object.fromEntries([["M", 128], ['Q', q], ['C', c], ['R', r], ['S', s]].map(([k, v]) => [k + D.slice(0, 4), v + 40])) } };
+}
+export function createDemo() {
+  const db = memoryDb(build()), env = { hash: async () => 'demo', verify: async () => true }; let me = 'd-owner';
+  const who = async () => (await db.get('user', me)).v;
+  return { users: USERS, as: (id) => (me = id), get me() { return me; }, state: async () => structuredClone(await snapshot(db, await who())), op: async (o) => structuredClone(await applyOp(db, await who(), structuredClone(o), env)), image: () => '', logout: async () => { location.href = '/team'; } };
+}
