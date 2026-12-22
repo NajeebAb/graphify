@@ -20,7 +20,7 @@ def whole(f):
     out[y0:y0+nt]=T[-nt:]*(1-ease(nt))+B[:nt]*ease(nt); out[y0+band.height-nb:y0+band.height]=B[-nb:]*(1-ease(nb))+D[:nb]*ease(nb)
     return Image.fromarray(np.clip(out+.5,0,255).astype(np.uint8))
 def out(im,mood,k):
-    for d,w,q in (('xl',im.width,80),('l',4096,80),('s',1024,72)):
+    for d,w,q in (('xl',im.width,90),('l',4096,88),('s',1024,72)):
         p=f'{OUT}/{d}/{mood}_{k}.webp'; os.makedirs(os.path.dirname(p),exist_ok=True); (im if im.width==w else im.resize((w,w//2),Image.LANCZOS)).save(p,'WEBP',quality=q,method=5)
 if __name__=='__main__':
     tot=0
