@@ -5,7 +5,7 @@ from publish import whole
 Image.MAX_IMAGE_PIXELS = None
 OUT = os.path.join(os.environ.get('SITE','../..'),'public/img/home/')
 # name: (photo, turn right from the back wall in degrees, tilt, horizontal field of view)
-VIEWS = {'tour-kitchen': ('day_kitchen', -36, -9, 78), 'tour-living': ('day_living', -4, -8, 84), 'tour-closet': ('day_closet', -6, -7, 84), 'tour-evening': ('evening_kitchen', -36, -9, 78)}
+VIEWS = {'tour-kitchen': ('day_kitchen', -36, -9, 78), 'tour-living': ('day_living', -4, -8, 84), 'tour-closet': ('day_closet', -6, -7, 84), 'tour-evening': ('evening_living', -62, -8, 88), 'sign-in': ('evening_kitchen', -34, -6, 66)}
 def cut(im, yaw, pitch, fov, w, h):
     a = np.asarray(im, np.float32); H, W = a.shape[:2]; f = w / 2 / np.tan(np.radians(fov) / 2)
     x, y = np.meshgrid(np.arange(w) - w / 2 + .5, h / 2 - np.arange(h) - .5); d = np.stack([x, y, np.full_like(x, -f)], -1); d /= np.linalg.norm(d, axis=-1, keepdims=True)
@@ -18,7 +18,8 @@ if __name__ == '__main__':
     for k, (f, yaw, pit, fov) in VIEWS.items():
         p = f'{src}/{f}.png'
         if not os.path.exists(p): print('waiting for', p); continue
-        im = whole(p).convert('RGB'); w = 1600; pic = cut(im, yaw, pit, fov, w, 1000); pic.save(OUT + k + '.webp', quality=84, method=6); pic.resize((800, 500), Image.LANCZOS).save(OUT + k + '-s.webp', quality=82, method=6)
-        if k == 'tour-evening': cut(im, -34, -6, 66, 1200, 1300).save(OUT + 'sign-in.webp', quality=80, method=6)
+        im = whole(p).convert('RGB'); w = 1600
+        if k == 'sign-in': cut(im, yaw, pit, fov, 1200, 1300).save(OUT + k + '.webp', quality=80, method=6); print(k); continue
+        pic = cut(im, yaw, pit, fov, w, 1000); pic.save(OUT + k + '.webp', quality=84, method=6); pic.resize((800, 500), Image.LANCZOS).save(OUT + k + '-s.webp', quality=82, method=6)
         if k == 'tour-kitchen': cut(im, yaw, pit, fov, 1200, 630).save(OUT + k + '.jpg', quality=86, progressive=True)
         print(k)
