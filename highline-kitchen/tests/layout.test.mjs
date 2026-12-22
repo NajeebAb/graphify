@@ -61,6 +61,7 @@ test('wardrobe layouts: wall gets a window when there is room, L uses two walls'
   assert.equal(wardrobeSpec({ wlayout: 'wall', ww: 520 }).windowX, null);
   const l = wardrobeSpec({ wlayout: 'l', island: 'no', ww: 360, wd: 280 });
   assert.equal(l.runs.length, 2); assert.equal(l.island, null); assert.equal(l.pendants, null);
+  assert.ok(l.centre && !wall.centre, 'a closet without an island gets a ceiling lamp and a rug instead');
   assert.ok(near(sumW(l.runs[1].units), 2.2, 0.002));
 });
 

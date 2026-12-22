@@ -29,6 +29,8 @@ export function strengths({ eve = 0, lamps = 1 }) {
   return { N: [m(1, 0.028), m(1, 0.04), m(1, 0.075)], L: m(0.42, 1) * lamps, sun: Math.max(0, 1 - eve * 1.6), exposure: m(1, 1.02) + (1 - lamps) * 0.25, glow: m(0.55, 1) * lamps };
 }
 
+const METER = 0.1; // how bright a room should look at least (see opened)
+
 // centroid: along a surface's edge the light may not be read from beyond that edge (it would show as bright hairlines)
 const VERT_HEAD = `#include <common>
   attribute vec2 aLm; attribute vec3 aN, aL; centroid varying vec2 vLm; centroid varying vec3 vBN, vBL, vWp;`;
@@ -170,27 +172,46 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   spaceAt(0);
   function setLight(x) {
     light = { ...x }; const w = strengths(light); u.wN.value.set(...w.N).multiplyScalar(gain[0]); u.wL.value.setScalar(w.L * gain[1]); u.uGlow.value = w.glow; u.uSky.value.set(...w.N);
-    u.uOcc.value = 2.4 / Math.max(0.02, level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L); sun.intensity = sunMax * w.sun; const seen = level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L; base = w.exposure * (lift ? Math.min(1.5, Math.max(0.8, (lift / Math.max(0.02, seen)) ** 0.5)) : 1); renderer.toneMappingExposure = base * iris; mixEnv(); onChange();
+    u.uOcc.value = 2.4 / Math.max(0.02, level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L); sun.intensity = sunMax * w.sun; base = w.exposure * (metered ? opened(w) : 1); renderer.toneMappingExposure = base * iris; mixEnv(); onChange();
   }
-  /** How much light falls on what the camera looks at (a few hundred points, the near ones counting most). */
+  /** Like a photographer's meter: how bright the whole room looks, its colours included, and how far to open up for a dark one. A room that is bright enough stays as it is. */
+  function roomBrightness(w) {
+    const sc = result?.sc, full = result?.full; if (!sc || !full || !full.length) return 0; const { points, size } = metering(sc), kN = w.N[1] * gain[0], kL = w.L * gain[1]; let sum = 0, all = 0;
+    for (let k = 0; k < points.length; k++) { const i = points[k], v = full[i * 6 + 1] * kN + full[i * 6 + 4] * kL; if (v > 0) sum += Math.sqrt(v * shadeOf(sc)[i]) * size[k]; all += size[k]; }
+    return all ? (sum / all) ** 2 : 0;
+  }
+  const opened = (w) => { const seen = roomBrightness(light.lamps < 1 ? { ...w, L: strengths({ ...light, lamps: 1 }).L } : w); return seen ? Math.min(4, Math.max(1, (METER / seen) ** 0.5)) : 1; };
+  /** How much light the surface at each measured point gives back (0-1). */
+  const shades = new WeakMap(), shadeOf = (sc) => {
+    let a = shades.get(sc); if (a) return a; shades.set(sc, a = new Float32Array(sc.phase.length)); const lum = (c, i) => 0.2126 * c[i] + 0.7152 * c[i + 1] + 0.0722 * c[i + 2];
+    for (let c = 0; c * 8 < sc.chart.length; c++) { const q = c * 8, from = sc.chart[q]; a.fill(lum(sc.chartAlbedo, c * 3), from, from + sc.chart[q + 1] * sc.chart[q + 2]); }
+    for (let j = 0; j < sc.triSample.length; j++) a[sc.triSample[j]] = lum(sc.triAlbedo, Math.floor(j / 3) * 3); return a;
+  };
+  /** A few thousand points spread over the flat surfaces, each with the area it stands for. */
+  const meters = new WeakMap(), metering = (sc) => {
+    let m = meters.get(sc); if (m) return m; const points = [], size = [], step = Math.max(1, Math.floor(sc.texels / 5000)) | 1; let next = 0;
+    for (let q = 0; q < sc.chart.length; q += 8) { const from = sc.chart[q], to = from + sc.chart[q + 1] * sc.chart[q + 2]; for (; next < to; next += step) { points.push(next); size.push(sc.chart[q + 5] * sc.chart[q + 6]); } }
+    meters.set(sc, m = { points, size }); return m;
+  };
+  /** How much light falls on what the camera looks at, and how much of it the colours there give back (a few hundred points, the near ones counting most). */
   function lightAhead(camera, space = 0) {
-    const s = result?.sc?.sample, full = result?.full; if (!s || !full) return 0;
-    const n = result.sc.phase.length, step = Math.max(1, Math.floor(n / 9001)) | 1, e = camera.matrixWorld.elements, [px, py, pz] = [e[12], e[13], e[14]], [dx, dy, dz] = [-e[8], -e[9], -e[10]], wide = Math.cos(Math.min(1.2, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect)))), lo = spaceAt(space).u.uLo.value, hi = spaceAt(space).u.uHi.value;
-    const kN = u.wN.value.y, kL = u.wL.value.y; let sum = 0, all = 0;
+    const s = result?.sc?.sample, full = result?.full; if (!s || !full) return { light: 0, back: 1 };
+    const shade = shadeOf(result.sc), n = result.sc.phase.length, step = Math.max(1, Math.floor(n / 9001)) | 1, e = camera.matrixWorld.elements, [px, py, pz] = [e[12], e[13], e[14]], [dx, dy, dz] = [-e[8], -e[9], -e[10]], wide = Math.cos(Math.min(1.2, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect)))), lo = spaceAt(space).u.uLo.value, hi = spaceAt(space).u.uHi.value;
+    const kN = u.wN.value.y, kL = u.wL.value.y; let sum = 0, seen = 0, all = 0;
     for (let i = 0; i < n; i += step) {
       const o = i * 6, x = s[o] - px, y = s[o + 1] - py, z = s[o + 2] - pz; if (s[o] < lo.x || s[o] > hi.x) continue;
       const d = Math.hypot(x, y, z) || 1, face = -(x * s[o + 3] + y * s[o + 4] + z * s[o + 5]) / d; if (face <= 0 || (x * dx + y * dy + z * dz) / d < wide) continue;
-      const w = face / (d * d + 0.6), v = full[i * 6 + 1] * kN + full[i * 6 + 4] * kL; if (v <= 0) continue; sum += Math.sqrt(v) * w; all += w;
+      const w = face / (d * d + 0.6), v = full[i * 6 + 1] * kN + full[i * 6 + 4] * kL; if (v <= 0) continue; sum += Math.sqrt(v) * w; seen += Math.sqrt(v * shade[i]) * w; all += w;
     }
-    return all ? (sum / all) ** 2 : 0;
+    return all ? { light: (sum / all) ** 2, back: (seen / sum) ** 2 } : { light: 0, back: 1 };
   }
   let base = 1, iris = 1;
-  /** The eye getting used to a darker or brighter corner. want: the light it likes to see (0: no change). Returns whether the picture changed. */
+  /** The eye getting used to a darker or brighter corner, and opening up further for dark colours. want: the light it likes to see (0: no change). Returns whether the picture changed. */
   function adapt(camera, space, want, dt) {
-    const seen = want ? lightAhead(camera, space) : 0, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
+    const { light: seen, back } = want ? lightAhead(camera, space) : { light: 0 }, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) * Math.min(1.5, Math.max(1, (0.18 / back) ** 0.5)) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
     iris = next; renderer.toneMappingExposure = base * iris; return true;
   }
-  let lift = 0, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
+  let metered = false, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
   /** The light on curved parts, evened out between neighbouring corners. */
   function evenLone(src, { spots, web, probe }) {
     let a = new Float32Array(spots * 6), n = new Float32Array(spots); for (let s = 0; s < spots; s++) for (let k = 0; k < 6; k++) a[s * 6 + k] = src[probe[s] * 6 + k];
@@ -227,7 +248,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     // swap
     const old = group, oldPanes = glassGroup, oldR = result; group = next; glassGroup = panes; floors = under; result = r; shown = g; scene.add(group, glassGroup);
     if (old) { scene.remove(old, oldPanes); [...old.children, ...oldPanes.children].forEach((m) => m.geometry.dispose()); } if (oldR && oldR !== r) oldR.dispose();
-    const all = room.spaces || [room]; used = all.length; lift = room.lift || 0; all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
+    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
     if (room.sun) { const d = room.sun.dir, c = [(room.lo[0] + room.hi[0]) / 2, 0.6, (room.lo[2] + room.hi[2]) / 2], R = Math.hypot(room.hi[0] - room.lo[0], room.hi[2] - room.lo[2]) / 2 + 0.6, k = Math.max(...room.sun.c); sun.position.set(c[0] + d[0] * 12, c[1] + d[1] * 12, c[2] + d[2] * 12); sun.target.position.set(...c); sun.target.updateMatrixWorld(); sun.color.setRGB(...room.sun.c.map((x) => x / k)); sunMax = k * Math.PI; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 24 }); sun.shadow.camera.updateProjectionMatrix(); } else sunMax = 0;
     renderer.shadowMap.needsUpdate = true; if (result.pass || same) showLight(); else setLight(light); capture(same ? 1 : 2);
     return true;
@@ -235,7 +256,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
 
   const hidden = new Set();
   const api = {
-    mount, setLight, capture, adapt, lightAhead, uniforms: u, get group() { return group; }, get counts() { return shown?.counts; }, get pass() { return result?.pass || 0; }, get settled() { return !baker.busy; },
+    mount, setLight, capture, adapt, lightAhead, get brightness() { return roomBrightness(strengths(light)); }, uniforms: u, get group() { return group; }, get counts() { return shown?.counts; }, get pass() { return result?.pass || 0; }, get settled() { return !baker.busy; },
     /** Before each frame: the floor's mirror image. */
     prepare: floorMirror,
     set clock(t) { u.uT.value = t; }, get clock() { return u.uT.value; },

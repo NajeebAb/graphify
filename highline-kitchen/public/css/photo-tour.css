@@ -12,7 +12,7 @@
 
 /* intro over a photo: white text on a soft dark edge, so the picture itself stays clean */
 [data-view='photo'][data-mode='doll'] .h3d-stage::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(to top, rgba(12, 11, 10, .74), rgba(12, 11, 10, .32) 36%, rgba(12, 11, 10, 0) 64%); }
-[data-view='photo'] .h3d-intro { top: auto; bottom: 108px; max-width: 620px; color: #fff; text-shadow: 0 1px 22px rgba(0, 0, 0, .35); }
+[data-view='photo'] .h3d-intro { top: auto; bottom: 164px; max-width: 620px; color: #fff; text-shadow: 0 1px 22px rgba(0, 0, 0, .35); }
 [data-view='photo'] .h3d-intro h1 { font-size: clamp(2rem, 4.4vw, 3.7rem); line-height: 1.16; letter-spacing: -.015em; }
 [data-view='photo'] .h3d-intro h1 span { color: #fff; }
 [data-view='photo'] .h3d-intro p { color: rgba(255, 255, 255, .92); font-size: 1.06rem; }
@@ -42,7 +42,7 @@
 .h3d-tag:focus-visible { outline: none; }
 .h3d-tag:focus-visible i { box-shadow: 0 0 0 4px rgba(255, 255, 255, .7); }
 .h3d-tag[data-off] { opacity: 0; pointer-events: none; }
-.h3d-card { position: absolute; z-index: 5; inset-inline-start: 16px; bottom: 96px; width: min(340px, calc(100% - 32px)); padding: 20px 22px 22px; background: #fff; color: var(--ink); border-radius: 18px; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .7); display: grid; gap: 8px; justify-items: start; opacity: 0; transform: translateY(12px); transition: opacity .25s, transform .3s var(--ease); }
+.h3d-card { position: absolute; z-index: 5; inset-inline-start: 16px; bottom: 152px; width: min(340px, calc(100% - 32px)); padding: 20px 22px 22px; background: #fff; color: var(--ink); border-radius: 18px; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .7); display: grid; gap: 8px; justify-items: start; opacity: 0; transform: translateY(12px); transition: opacity .25s, transform .3s var(--ease); }
 .h3d-card[hidden] { display: none; }
 .h3d-card.on { opacity: 1; transform: none; }
 .h3d-card h2 { font-size: 1.2rem; padding-inline-end: 44px; }
@@ -54,9 +54,9 @@
   .h3d-view { top: 10px; inset-inline: 0; margin-inline: auto; width: max-content; }
   [data-mode='walk'] .h3d-view { display: none; } /* phones: the room chips take this place while walking */
   [data-view='live'] .h3d-intro { top: 66px; }
-  [data-view='photo'] .h3d-intro { bottom: 88px; inset-inline: 18px; }
+  [data-view='photo'] .h3d-intro { bottom: 146px; inset-inline: 18px; }
   [data-view='photo'] .h3d-intro h1 { font-size: clamp(2rem, 8.6vw, 2.8rem); }
-  .h3d-card { bottom: 84px; inset-inline: 12px; width: auto; }
+  .h3d-card { bottom: 140px; inset-inline: 12px; width: auto; }
 }
 @media (max-width: 600px) {
   [data-view='photo'] .h3d-intro p { display: block; font-size: .95rem; }

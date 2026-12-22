@@ -14,7 +14,7 @@ import { createStill } from './3d/still.js';
 import { loadModels } from './3d/models.js';
 import { buildRun, H } from './3d/builders.js';
 import { layoutSpec, wardrobeSpec, tvSpec } from './3d/layout.js';
-import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './3d/wardrobe.js';
+import { buildWardrobeRun, buildWardrobeIsland, buildWardrobeCentre, buildMirror } from './3d/wardrobe.js';
 import { buildTvRun, buildLivingRoom } from './3d/tvunit.js';
 import { buildRoom, roomLight } from './3d/room.js';
 import { pendant, linearPendant, floorPlant } from './3d/decor.js';
@@ -56,12 +56,13 @@ export const preloadLighting = (design = { type: 'kitchen' }) => loadModels(mode
 /** Places every part of a design. Returns the group and what the light calculation has to know about the room. */
 export function assemble(design, P) {
   const isWardrobe = design.type === 'wardrobe', isTv = design.type === 'tv', plan = withViews(isWardrobe ? wardrobeSpec(design) : isTv ? tvSpec(design) : layoutSpec(design)), g = new THREE.Group();
-  g.add(buildRoom(P, { windowX: plan.windowX, artZ: 'artZ' in plan ? plan.artZ : 4.1 }));
+  g.add(buildRoom(P, { windowX: plan.windowX, artZ: 'artZ' in plan ? plan.artZ : 4.1, lamp: !!(plan.pendants || plan.centre) }));
   for (const run of plan.runs) {
     const { group } = isWardrobe ? buildWardrobeRun(run, P, design) : isTv ? buildTvRun(run, P, design, plan.tv) : buildRun(run, P);
     group.position.set(...run.pos); group.rotation.y = run.rotY; group.userData.run = true; g.add(group);
   }
   if (isWardrobe && plan.island) { const isl = buildWardrobeIsland(P, plan.island); isl.userData.run = true; g.add(isl); }
+  if (isWardrobe && plan.centre) g.add(buildWardrobeCentre(P, plan.centre));
   if (isTv && plan.sofa) { const r = buildLivingRoom(P, plan.sofa); r.userData.noAssembly = true; g.add(r); } // the sofa is right by the camera: dropping it in would sweep big blocks across the view
   if (isWardrobe && plan.mirror) { const mir = buildMirror(P, plan.mirror.z); mir.userData.run = true; g.add(mir); }
   if (plan.pendants) { // over the island or peninsula
@@ -70,7 +71,7 @@ export function assemble(design, P) {
     else for (let i = 0; i < 3; i++) { const [px, pz] = at((i + 0.5) / 3); pendant(g, P, type, px, pz, H.ceil); }
   }
   if (plan.plant) floorPlant(g, P, plan.plant[0], plan.plant[1]);
-  return { g, plan, room: roomLight({ windowX: plan.windowX }) };
+  return { g, plan, room: { ...roomLight({ windowX: plan.windowX }), metered: true } };
 }
 
 // Behind the room (seen only when the camera steps outside it), and the soft glow around lamps.
@@ -306,7 +307,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     pause() { running = false; }, resume() { running = true; invalidate(); },
     resize,
     /** For tests: how far the light has got, and how big the scene is. */
-    get stats() { return { pass: real.pass, ...real.counts, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    get stats() { return { pass: real.pass, bright: +real.brightness.toFixed(4), exposure: +renderer.toneMappingExposure.toFixed(2), ...real.counts, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
     get quality() { return composer ? 'high' : 'standard'; },
     dispose() {
       cancelAnimationFrame(frameReq); ro.disconnect(); io.disconnect(); controls.dispose();

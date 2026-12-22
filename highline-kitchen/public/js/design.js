@@ -2,7 +2,7 @@
 import { $, $$, waLink } from './common.js';
 import { CONFIG } from './config.js';
 import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, MATS, matOf, resolveDesign, describeDesign,
-  TYPE_ORDER, summaryLines, projectTitle, describeOrderDesigns, DESIGN_KEYS, slimDesign, encodeProject, decodeProject } from './designs.js';
+  TYPE_ORDER, summaryLines, projectTitle, describeOrderDesigns, DESIGN_KEYS, slimDesign, encodeProject, decodeProject, projectQuery, excludedIn } from './designs.js';
 import { drawSummary } from './summary.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -20,6 +20,7 @@ const state = { design: resolveDesign(Object.fromEntries(ALL_KEYS.filter((k) => 
 const last = {}; // last design of each type, restored when switching back
 const designUrl = (d) => `${location.origin}/design?${new URLSearchParams(KEYS[d.type].map((k) => [k, d[k]]))}`;
 let studio = null;
+const toOrder = location.hash === '#order'; // came to send the order: straight to the form, no opening sequence
 
 // ---------- project: the designs the customer worked on (kitchen, wardrobe, TV unit) ----------
 // A type belongs to the project once the customer changes something in it; the one on screen always counts.
@@ -31,16 +32,20 @@ const isProject = () => projectDesigns().length > 1;
 const slim = slimDesign;
 const projectUrl = () => `${location.origin}/design?p=${encodeProject(projectDesigns())}`;
 function saveProject() {
-  try { sessionStorage.setItem('hl-project', JSON.stringify({ designs: TYPE_ORDER.filter((t) => touched.has(t) && designOf(t)).map((t) => slim(designOf(t))), excluded: [...excluded] })); } catch {}
+  try { sessionStorage.setItem('hl-project', JSON.stringify({ designs: TYPE_ORDER.filter((t) => touched.has(t) && designOf(t)).map((t) => slim(designOf(t))), excluded: [...excluded], current: state.design.type })); } catch {}
 }
 // a shared project link (?p=…) opens every design; otherwise a reload keeps this visit's project
 const shared = params.has('p') ? decodeProject(params.get('p')) : null;
 if (shared) {
   for (const d of shared) { last[d.type] = d; touched.add(d.type); }
-  state.design = shared[0];
+  for (const t of excludedIn(params, shared)) excluded.add(t);
+  state.design = shared[0]; saveProject();
 } else {
   try {
     const saved = JSON.parse(sessionStorage.getItem('hl-project') || 'null');
+    // an address without a design in it (the menu, "design your wardrobe" on the home page): go on with what the customer made, instead of starting over
+    const list = (saved?.designs || []).map((x) => resolveDesign(x)), want = params.get('type'), kept = ALL_KEYS.some((k) => k !== 'type' && params.has(k)) ? null : list.find((d) => d.type === (want || saved.current)) || (want ? null : list[0]);
+    if (kept) state.design = kept;
     for (const x of saved?.designs || []) { const d = resolveDesign(x); if (d.type !== state.design.type) last[d.type] = d; touched.add(d.type); }
     for (const t of saved?.excluded || []) if (TYPE_ORDER.includes(t)) excluded.add(t);
   } catch {}
@@ -145,7 +150,7 @@ function syncUI() {
   const tab = $('#tab-2').getAttribute('aria-selected') === 'true' ? 1 : $('#tab-1').getAttribute('aria-selected') === 'true' ? 0 : 2;
   if (NEXT_TEXT[tab]) $('#nextTab').firstChild.textContent = NEXT_TEXT[tab]() + ' ';
   history.replaceState(null, '', designUrl(d).replace(location.origin, ''));
-  $('#homeLink').href = `/home3d?p=${encodeProject(projectTypes().map(designOf))}`; // the whole home, with every design of this visit
+  $('#homeLink').href = `/home3d?${projectQuery(projectTypes().map(designOf).sort((a, b) => (b === d) - (a === d)), excluded)}`; // the whole home, with every design of this visit
   $('#chosenText').textContent = proj ? `${projectTitle(projectDesigns())}\n${describeOrderDesigns({ designs: projectDesigns() })}` : describeDesign(d);
 }
 // ---------- wall lengths ----------
@@ -216,7 +221,8 @@ tabs.forEach((t, i) => t.addEventListener('click', () => openTab(i)));
 $('#nextTab').addEventListener('click', (e) => openTab(+e.currentTarget.dataset.to));
 openTab(0);
 
-async function orderNow() {
+/** The picture of what is being ordered, beside the form. */
+async function showChosen() {
   if (isProject()) {
     try {
       const card = await projectCard();
@@ -224,6 +230,9 @@ async function orderNow() {
       $('#chosenImg').src = card.small; $('#chosenImg').hidden = false; $('#chosenPh').hidden = true;
     } catch { state.snapshot = ''; }
   } else captureSnapshot();
+}
+async function orderNow() {
+  await showChosen();
   $('#order').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#f-name').focus({ preventScroll: true }), 700);
 }
 $('#useDesign').addEventListener('click', orderNow);
@@ -364,9 +373,10 @@ async function init3D() {
   if (!webglAvailable()) throw new Error('no webgl');
   await preloadLighting();
   document.body.classList.add('intro-on');
-  studio = createKitchenViewer($('#studioCanvas'), { intro: true, onIntroEnd: endIntroUI });
+  studio = createKitchenViewer($('#studioCanvas'), { intro: !toOrder, onIntroEnd: endIntroUI });
   studio.setDesign(state.design);
   await studio.ready;
+  if (toOrder) { endIntroUI(); studio.settled().then(() => { if (!state.snapshot && !state.sending) return showChosen(); }); return; }
   if (!studio.introRunning) return endIntroUI(); // reduced motion: no intro
   $('#introLine').textContent = txt().watch;
   $('#skipIntro').hidden = false;
@@ -379,6 +389,7 @@ init3D().catch((e) => {
   document.body.classList.remove('intro-on');
 });
 syncUI();
+if (toOrder) $('#order').scrollIntoView({ behavior: 'instant' }); // syncUI rewrites the address, so the browser no longer goes there by itself
 
 // ---------- order form ----------
 const form = $('#orderForm');

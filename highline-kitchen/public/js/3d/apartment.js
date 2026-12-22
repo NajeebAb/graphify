@@ -5,7 +5,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import { box, rbox, mesh, planeGeo, circleGeo, torGeo, cylGeo } from './kit.js';
 import { buildRun, H } from './builders.js';
-import { buildWardrobeRun, buildWardrobeIsland, buildMirror } from './wardrobe.js';
+import { buildWardrobeRun, buildWardrobeIsland, buildWardrobeCentre, buildMirror } from './wardrobe.js';
 import { buildTvRun } from './tvunit.js';
 import { pendant, linearPendant, floorPlant, smallPlant } from './decor.js';
 import { sofa, armchair, coffeeTables, sideTableLamp, diningSet, rug, curtains, artwork, ceilingPanel, entranceConsole, vanity } from './furnish.js';
@@ -179,7 +179,7 @@ export function buildApartment(plan, pal) {
       zg.add(res.group); runGroups.set(run, res.group); capSoffit(res.group);
     }
     if (z.id === 'closet') {
-      if (spec.island) zg.add(buildWardrobeIsland(Pz, spec.island));
+      if (spec.island) zg.add(buildWardrobeIsland(Pz, spec.island)); else if (spec.centre) zg.add(buildWardrobeCentre(Pz, spec.centre, H.ceil - 0.17)); // under the lit ceiling panel
       if (spec.mirror) zg.add(buildMirror(Pz, spec.mirror.z));
     }
     if (spec.pendants) {
@@ -211,10 +211,10 @@ export function buildApartment(plan, pal) {
     artwork(wallGroup.left, Pk, { x: 0.002, y: 1.62, z: Math.max(5.2, D - 1.75), w: 1.0, h: 1.0, rotY: Math.PI / 2, pic: 1, frame: 'black' });
   }
   { // closet: a dressing table with a lit mirror, art, a lit panel over the island
-    const Cg = zg('closet'), Pc = P.closet, wIn = cz.x1 - cz.ox, isl = cz.spec.island;
+    const Cg = zg('closet'), Pc = P.closet, wIn = cz.x1 - cz.ox, isl = cz.spec.island, mid = cz.spec.centre;
     vanity(Cg, wallGroup.right, Pc, { x: wIn - 0.25, z: Math.min(D - 2.4, 4.6), wallAt: W });
     artwork(wallGroup.right, Pc, { x: W - 0.002, y: 1.62, z: 2.3, w: 0.8, h: 0.8, rotY: -Math.PI / 2, pic: 2, frame: 'brass' });
-    ceilingPanel(over, Pc, isl ? { x: cz.ox + isl.x, z: isl.z, w: Math.max(2.2, isl.len + 1.0), d: 1.8 } : { x: cz.ox + wIn / 2, z: D / 2, w: 2.6, d: 2.0 });
+    ceilingPanel(over, Pc, isl ? { x: cz.ox + isl.x, z: isl.z, w: Math.max(2.2, isl.len + 1.0), d: 1.8 } : { x: cz.ox + mid.x, z: mid.z, w: Math.max(2.2, mid.len + 1.0), d: 1.8 });
   }
   { // entrance: console with a round mirror and a runner
     const ent = plan.walls.find((w) => w.id === 'front').openings.find((o) => o.kind === 'entrance');

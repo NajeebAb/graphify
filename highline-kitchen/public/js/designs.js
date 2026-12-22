@@ -294,6 +294,9 @@ export const DESIGN_KEYS = {
 export const slimDesign = (d) => ({ type: d.type, ...Object.fromEntries(DESIGN_KEYS[d.type].map((k) => [k, d[k]])) });
 /** URL-safe base64 of the designs' slim JSON. */
 export const encodeProject = (ds) => btoa(JSON.stringify(ds.map((d) => slimDesign(resolveDesign(d))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** Designer ⇄ home link: every design, the first one on screen, and the types the customer left out of the order (x). */
+export const projectQuery = (ds, excluded = []) => { const x = [...excluded].filter((t) => ds.some((d) => d.type === t)); return `p=${encodeProject(ds)}${x.length && x.length < ds.length ? `&x=${x.join(',')}` : ''}`; };
+export const excludedIn = (params, ds) => { const x = (params.get('x') || '').split(',').filter((t) => ds.some((d) => d.type === t)); return x.length < ds.length ? x : []; };
 /** Designs from a project link, one per type, in link order; null for anything unreadable. */
 export function decodeProject(s) {
   try {

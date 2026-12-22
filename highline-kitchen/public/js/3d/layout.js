@@ -110,7 +110,7 @@ export function wardrobeSpec(design) {
     return {
       runs: [{ units: wardrobeUnits(a), pos: [x0, 0, 0], rotY: 0, role: 'back' }],
       island: withIsland ? { x: cx, z: 2.45, len } : null,
-      pendants: withIsland ? { line: 'x', a: [cx - len / 2, 2.45], len } : null,
+      pendants: withIsland ? { line: 'x', a: [cx - len / 2, 2.45], len } : null, centre: withIsland ? null : { x: cx, z: 2.45, len },
       windowX, mirror: { z: 2.4 }, artZ: null,
       plant: windowX === null && end + 0.7 < 5.6 ? [end + 0.45, 0.45] : null,
       views: { overview: { t: [cx - 0.2, 1.2, 0.9], c: [cx + 1.7, 2.05 + Math.max(0, a - 3.6) * 0.15, 5.3 + Math.max(0, a - 3.6) * 0.9] } }, // step back for long walls
@@ -124,7 +124,7 @@ export function wardrobeSpec(design) {
   return {
     runs: [{ units: back, pos: [0, 0, 0], rotY: 0, role: 'back' }, { units: left, pos: [0, 0, W_DEPTH + leftLen], rotY: Math.PI / 2, role: 'left' }],
     island: withIsland ? { x: ix, z: iz, len } : null,
-    pendants: withIsland ? { line: 'x', a: [ix - len / 2, iz], len } : null,
+    pendants: withIsland ? { line: 'x', a: [ix - len / 2, iz], len } : null, centre: withIsland ? null : { x: ix, z: iz + 0.2, len }, // without an island: a rug and a ceiling lamp
     windowX, mirror: null, artZ: null,
     plant: windowX === null && a + 0.8 < 5.6 ? [a + 0.5, 0.45] : null,
     views: { overview: { t: [1.9 + shift, 1.2, 1.5], c: [5.0 + shift, 1.75 + Math.max(0, b - 2.8) * 0.15, 5.1 + Math.max(0, b - 2.8) * 0.8] } },

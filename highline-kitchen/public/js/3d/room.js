@@ -16,7 +16,8 @@ export function roomLight({ windowX = null, windowW = 0.86 } = {}) {
   return { lo: [0, 0, 0], hi: [X, H.ceil, Z], eye: [3.5, 1.45, 3.9], windows, sun: { dir: SUN, c: [5.6, 5.4, 4.9] } };
 }
 
-export function buildRoom(P, { windowX = null, windowW = 0.86, artZ = 4.1 } = {}) {
+/** lamp: something hangs from the ceiling; without it the ceiling spots light the evening by themselves. */
+export function buildRoom(P, { windowX = null, windowW = 0.86, artZ = 4.1, lamp = true } = {}) {
   const g = new Group();
   const { X, Z } = SHELL, C = H.ceil;
 
@@ -72,7 +73,7 @@ export function buildRoom(P, { windowX = null, windowW = 0.86, artZ = 4.1 } = {}
   // ceiling (faces down: invisible from above, so top views still work)
   mesh(g, planeGeo(X, Z), P.ceiling, X / 2, C, Z / 2, { rot: [Math.PI / 2, 0, 0] });
   for (const x of [1.5, 2.9, 4.3]) for (const z of [1.7, 3.1, 4.5]) {
-    mesh(g, circleGeo(0.045, 20), P.spot, x, C - 0.001, z, { shadow: false, receive: false, rot: [Math.PI / 2, 0, 0] });
+    mesh(g, circleGeo(0.045, 20), lamp ? P.spot : P.spotMain, x, C - 0.001, z, { shadow: false, receive: false, rot: [Math.PI / 2, 0, 0] });
     mesh(g, torGeo(0.05, 0.005, 6, 24), P.spotRing, x, C - 0.002, z, { shadow: false, rot: [Math.PI / 2, 0, 0] });
   }
   return g;

@@ -1,7 +1,7 @@
 // /home3d: a photo-real 360° tour of the showroom home, and the customer's own kitchen, living room and walk-in closet as one apartment in live 3D.
 // Designs come from a project link (?p=…), else from this visit's designer session, else the showroom set.
 import { $, $$, waLink } from './common.js';
-import { resolveDesign, summaryLines, encodeProject, decodeProject, TYPE_ORDER } from './designs.js';
+import { resolveDesign, summaryLines, encodeProject, decodeProject, projectQuery, excludedIn, TYPE_ORDER } from './designs.js';
 import { homeDesigns, homePlan } from './3d/homeplan.js';
 import { webglAvailable } from './kitchen3d.js';
 
@@ -11,20 +11,22 @@ const touch = matchMedia('(pointer: coarse)').matches;
 // ---------- which designs ----------
 function customerDesigns() {
   const shared = params.has('p') ? decodeProject(params.get('p')) : null;
-  if (shared) return shared;
+  if (shared) return { list: shared, left: excludedIn(params, shared) };
   try {
     const saved = JSON.parse(sessionStorage.getItem('hl-project') || 'null');
-    const list = (saved?.designs || []).map((x) => resolveDesign(x));
-    return list.length ? list : null;
-  } catch { return null; }
+    const list = (saved?.designs || []).map((x) => resolveDesign(x)).sort((a, b) => (b.type === saved.current) - (a.type === saved.current));
+    return { list, left: saved?.excluded || [] };
+  } catch { return { list: [], left: [] }; }
 }
-const mine = customerDesigns() || [];
+const { list: mine, left: leftOut } = customerDesigns(); // the design that was open comes first
 const mineTypes = new Set(mine.map((d) => d.type));
 const designs = homeDesigns(mine); // { kitchen, wardrobe, tv }
 const all = TYPE_ORDER.map((t) => designs[t]);
 const homeUrl = `${location.origin}/home3d?p=${encodeProject(all)}`;
-/** The designer opened on one room, with the whole project loaded. */
-const editUrl = (type) => `/design?p=${encodeProject([designs[type], ...all.filter((d) => d.type !== type)])}`;
+/** The designer opened on one room, with the customer's other designs loaded; rooms we only suggested stay out of the order. */
+const editUrl = (type) => `/design?${projectQuery([designs[type], ...mine.filter((d) => d.type !== type)], leftOut.filter((t) => t !== type))}`;
+const backUrl = mine.length ? `/design?${projectQuery(mine, leftOut)}` : '/design';
+const orderUrl = `${mine.length ? backUrl : `/design?${projectQuery(all)}`}#order`;
 
 // ---------- panel ----------
 const ROOM = { kitchen: { name: 'المطبخ', zone: 'kitchen' }, wardrobe: { name: 'غرفة الملابس', zone: 'closet' }, tv: { name: 'الجلسة ووحدة التلفزيون', zone: 'living' } };
@@ -33,12 +35,13 @@ $('#projList').replaceChildren(...TYPE_ORDER.map((t) => {
   li.innerHTML = `<div class="t"><b></b><span class="tag"></span></div><span class="l1"></span><span class="l2"></span>
     <div class="acts"><button type="button" data-go="${ROOM[t].zone}">شوفها من الداخل</button><a href="${editUrl(t)}">عدّلها على ذوقك</a></div>`;
   li.querySelector('b').textContent = ROOM[t].name;
-  const tag = li.querySelector('.tag'); tag.textContent = mineTypes.has(t) ? 'تصميمك' : 'تصميم مقترح'; tag.classList.toggle('mine', mineTypes.has(t));
+  const tag = li.querySelector('.tag'); tag.textContent = !mineTypes.has(t) ? 'تصميم مقترح' : leftOut.includes(t) ? 'تصميمك' : 'تصميمك • ضمن الطلب'; tag.classList.toggle('mine', mineTypes.has(t));
   li.querySelector('.l1').textContent = s.lines[0]; li.querySelector('.l2').textContent = s.lines[1];
   return li;
 }));
-$('#orderBtn').href = `/design?p=${encodeProject(all)}#order`;
-$('#headOrder').href = $('#orderBtn').href;
+for (const id of ['#orderBtn', '#headOrder', '#dockOrder']) $(id).href = orderUrl;
+$('#dockBack').href = backUrl;
+if (mine.length) { $('#orderBtn').lastChild.textContent = $('#dockOrder').lastChild.textContent = 'أكمل الطلب'; $('#dockBack').lastChild.textContent = 'رجوع لتصميمك'; $('#dockBack').classList.add('home'); $('#dockBack use').setAttribute('href', '/img/icons.svg#i-arrow'); $('#navDesign').href = backUrl; }
 $('#waBtn').href = waLink(`السلام عليكم، هذا تصميم بيتي من موقع هاي لاين للمطابخ (مطبخ + جلسة + غرفة ملابس):\n${homeUrl}\nأبغى زيارة قياس.`);
 $('#copyBtn').addEventListener('click', async () => {
   const span = $('#copyBtn span');
@@ -263,7 +266,7 @@ addEventListener('resize', () => { if (body.dataset.mode === 'walk') { buildMapB
 
 // ---------- begin (last, once everything above exists) ----------
 if (!gl) {
-  $('#nogl').hidden = false; loading(false); $('#bar').hidden = true; $('#viewSeg').hidden = true;
+  $('#nogl').hidden = false; loading(false); $('#bar').hidden = true; $('#dock').classList.add('top'); $('#viewSeg').hidden = true;
 } else {
   if (params.get('mood') === 'evening') $('#moodSeg [data-mood=evening]').click();
   // someone who arrives with a design wants to see that design first, unless the link names a photo to step into

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homePlan, HOME, homeDesigns } from '../public/js/3d/homeplan.js';
-import { resolveDesign, encodeProject, decodeProject } from '../public/js/designs.js';
+import { resolveDesign, encodeProject, decodeProject, projectQuery, excludedIn } from '../public/js/designs.js';
 import { sumW } from '../public/js/3d/layout.js';
 import { makeGrid, blockRect, inflate, isFree, nearestFree, findPath, lineFree, moveWithCollision } from '../public/js/3d/nav.js';
 
@@ -145,4 +145,13 @@ test('moving into a wall slides along it instead of stopping dead', () => {
   assert.ok(Math.abs(p[0] - 2.5) < 1e-9, 'kept the sideways part');
   assert.ok(p[1] <= 2.65 && isFree(gi, ...p), 'did not enter the wall');
   assert.deepEqual(moveWithCollision(gi, [2, 2], [0.2, 0]), [2.2, 2]);
+});
+
+test('designer to home and back: the same designs in the same order, and the ones left out of the order stay out', () => {
+  const ds = [resolveDesign({ type: 'wardrobe', wstyle: 'dark', island: 'no', wall: 'charcoal' }), resolveDesign({ type: 'tv' })];
+  const go = (left) => { const q = new URLSearchParams(projectQuery(ds, left)), list = decodeProject(q.get('p')); return [list, excludedIn(q, list)]; };
+  assert.deepEqual(go([])[0], ds); assert.deepEqual(go([])[1], []);
+  assert.deepEqual(go(['tv'])[1], ['tv']);
+  assert.deepEqual(go(['kitchen'])[1], [], 'a room that is not in the project');
+  assert.deepEqual(go(['tv', 'wardrobe'])[1], [], 'an order always has something in it');
 });

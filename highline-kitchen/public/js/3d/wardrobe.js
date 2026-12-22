@@ -2,7 +2,7 @@
 // glass / open / door / sliding fronts, interior LED, and an optional display island.
 // Run-local coordinates: x along the run (0..L), z from the wall (0) to the front (WD).
 import * as THREE from '/vendor/three.module.min.js';
-import { box, rbox, mesh, planeGeo, cylGeo, torGeo, RUG_Y } from './kit.js';
+import { box, rbox, mesh, planeGeo, cylGeo, sphGeo, torGeo, RUG_Y } from './kit.js';
 import { turned } from './decor.js';
 import { garmentGeo, shoeGeo, soleGeo } from './clothes.js';
 import { front, H, FRONT_T, GAP } from './builders.js';
@@ -133,6 +133,21 @@ export function buildWardrobeIsland(P, { x, z, len }) {
   box(g, len - 0.02, 0.012, d - 0.02, P.clearGlass, x, h + 0.004, z, { shadow: false, receive: false });
   mesh(g, turned('pouf', [[0, 0.03], [0.205, 0.03], [0.226, 0.045], [0.232, 0.08], [0.231, 0.33], [0.226, 0.345], [0.233, 0.36], [0.231, 0.4], [0.214, 0.425], [0.15, 0.44], [0, 0.445]], 64, 3), P.fabric, x + len / 2 + 0.55, 0, z + 0.55);
   mesh(g, cylGeo(0.235, 0.235, 0.03, 32), P.wframe, x + len / 2 + 0.55, 0.015, z + 0.55);
+  return g;
+}
+
+/** The middle of a closet without an island: a rug, and three globes close under the ceiling, high enough to walk below. World coordinates. */
+export function buildWardrobeCentre(P, { x, z, len }, C = H.ceil) {
+  const g = new THREE.Group();
+  mesh(g, planeGeo(len + 1.0, 1.9), P.rug, x, RUG_Y, z, { shadow: false, rot: [-Math.PI / 2, 0, 0] });
+  mesh(g, cylGeo(0.17, 0.17, 0.022, 56), P.wframe, x, C - 0.011, z, { shadow: false });
+  for (const [a, hang, r] of [[0.5, 0.22, 0.11], [2.6, 0.32, 0.12], [4.7, 0.27, 0.1]]) {
+    const px = x + Math.cos(a) * 0.2, pz = z + Math.sin(a) * 0.2, y = C - hang; // each globe hangs on a slim rod from an arm of the canopy
+    const arm = cylGeo(0.005, 0.005, 0.2, 10); mesh(g, arm, P.wframe, x + Math.cos(a) * 0.1, C - 0.03, z + Math.sin(a) * 0.1, { shadow: false, rot: [Math.PI / 2, 0, a - Math.PI / 2] });
+    mesh(g, cylGeo(0.005, 0.005, hang - r - 0.025, 10), P.wframe, px, C - 0.025 - (hang - r - 0.025) / 2, pz, { shadow: false });
+    mesh(g, cylGeo(0.034, 0.04, 0.026, 28), P.wframe, px, y + r + 0.004, pz, { shadow: false });
+    mesh(g, sphGeo(r, 40, 28), P.opal, px, y, pz, { shadow: false });
+  }
   return g;
 }
 

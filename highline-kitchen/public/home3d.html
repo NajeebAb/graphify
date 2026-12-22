@@ -35,7 +35,7 @@
         <a href="/#services">خدماتنا</a>
         <a href="/#projects">أعمالنا</a>
         <a href="/catalog">الكتالوج</a>
-        <a href="/design">صمّم بالـ 3D</a>
+        <a href="/design" id="navDesign">صمّم بالـ 3D</a>
         <a href="/home3d" class="active">بيتك 3D</a>
         <a href="/#contact">تواصل معنا</a>
       </nav>
@@ -77,6 +77,7 @@
       <canvas class="h3d-map" id="map" width="300" height="120" hidden aria-label="خريطة البيت: اضغط على مكان للمشي إليه"></canvas>
       <div class="h3d-hint" id="hint" role="status" hidden></div>
 
+      <div class="h3d-dock" id="dock">
       <div class="h3d-bar" id="bar">
         <button type="button" class="h3d-cta" id="enterBtn"><svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg>ادخل وتجوّل</button>
         <button type="button" class="h3d-btn" id="tourBtn" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg><span>جولة سينمائية</span></button>
@@ -89,6 +90,11 @@
         <button type="button" class="h3d-btn h3d-icon" id="shotBtn" aria-label="حفظ صورة" title="حفظ صورة"><svg class="ic"><use href="/img/icons.svg#i-send"/></svg></button>
         <button type="button" class="h3d-btn h3d-icon" id="fsBtn" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="ic"><use href="/img/icons.svg#i-expand"/></svg></button>
         <button type="button" class="h3d-btn" id="panelBtn" aria-expanded="false" aria-controls="panel"><svg class="ic"><use href="/img/icons.svg#i-layout"/></svg><span>مشروعك</span></button>
+      </div>
+      <nav class="h3d-next" aria-label="تصميمك وطلبك">
+        <a class="h3d-back" id="dockBack" href="/design"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>صمّم بنفسك</a>
+        <a class="h3d-cta" id="dockOrder" href="/design#order"><svg class="ic"><use href="/img/icons.svg#i-check"/></svg>اطلب زيارة قياس</a>
+      </nav>
       </div>
 
       <div class="h3d-fade" id="fade"></div>

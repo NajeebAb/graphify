@@ -553,7 +553,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     /** Resolves once the light has been worked out (or after 20 s). */
     async settled() { await ready; const t = performance.now(); while (!real.settled && performance.now() - t < 20000) await new Promise((r) => setTimeout(r, 80)); },
     /** For tests: how far the light has got, and how big the scene is. */
-    get stats() { return { pass: real.pass, ...real.counts, light: real.lightAhead(camera, camera.position.x > plan.zones[2].x0 ? 1 : 0), iris: renderer.toneMappingExposure, calls: renderer.info.render.calls }; },
+    get stats() { return { pass: real.pass, ...real.counts, ...real.lightAhead(camera, camera.position.x > plan.zones[2].x0 ? 1 : 0), iris: renderer.toneMappingExposure, calls: renderer.info.render.calls }; },
     pause() { running = false; }, resume() { running = true; invalidate(); },
     resize,
     dispose() {

@@ -39,7 +39,20 @@
 @keyframes h3d-ping { 0%, 100% { box-shadow: 0 0 0 3px rgba(227, 30, 37, .25); } 50% { box-shadow: 0 0 0 7px rgba(227, 30, 37, .08); } }
 
 /* bottom control bar */
-.h3d-bar { position: absolute; z-index: 4; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; }
+/* everything one can press at the bottom: the tour controls, and below them the way back to the design and on to the order */
+.h3d-dock { position: absolute; z-index: 4; bottom: 18px; inset-inline: 12px; display: grid; justify-items: center; gap: 10px; pointer-events: none; }
+.h3d-dock.top { z-index: 8; } /* no 3D on this device: the way to the order stays */
+.h3d-dock [hidden] { display: none; }
+.h3d-dock > * { pointer-events: auto; }
+.h3d-next { display: flex; gap: 8px; }
+.h3d-next a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 24px; border-radius: 999px; font: 700 .96rem var(--font-h); white-space: nowrap; transition: background .25s, transform .25s var(--ease); }
+.h3d-next .ic { width: 19px; height: 19px; }
+.h3d-next .h3d-cta .ic { transform: none; }
+.h3d-next .h3d-cta { min-width: 190px; }
+.h3d-back { background: rgba(17, 18, 20, .82); color: #fff; box-shadow: 0 12px 26px -12px rgba(0, 0, 0, .55); }
+.h3d-back:hover { background: var(--ink); transform: translateY(-1px); }
+.h3d-back.home .ic { transform: scaleX(-1); }
+.h3d-bar { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .h3d-bar::-webkit-scrollbar { display: none; }
 .h3d-btn, .h3d-cta, .h3d-seg button { display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; border-radius: 999px; padding: 11px 16px; font: 700 .9rem var(--font-h); color: #fff; background: transparent; white-space: nowrap; transition: background .25s, transform .25s var(--ease), color .25s; }
 .h3d-btn .ic, .h3d-cta .ic, .h3d-seg .ic { width: 19px; height: 19px; }
@@ -49,6 +62,8 @@
 .h3d-cta { background: var(--red); padding: 12px 22px; box-shadow: 0 12px 26px -10px rgba(227, 30, 37, .8); font-size: .98rem; }
 .h3d-cta .ic { transform: scaleX(-1); }
 .h3d-cta:hover { background: var(--red-600); transform: translateY(-1px); }
+.h3d-bar .h3d-cta { background: #fff; color: var(--ink); box-shadow: none; } /* red is kept for the order */
+.h3d-bar .h3d-cta:hover { background: #f1ece4; }
 .h3d-seg { display: inline-flex; background: rgba(255, 255, 255, .08); border-radius: 999px; padding: 3px; }
 .h3d-seg button { padding: 8px 13px; font-size: .85rem; color: rgba(255, 255, 255, .7); }
 .h3d-seg button[aria-pressed='true'] { background: #fff; color: var(--ink); }
@@ -59,7 +74,7 @@
 .h3d-rooms button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
 .h3d-rooms button[aria-current='true'] { background: #fff; color: var(--ink); }
 .h3d-map { position: absolute; z-index: 4; top: 16px; inset-inline-end: 16px; width: 300px; height: 120px; border-radius: 16px; cursor: crosshair; padding: 0; }
-.h3d-hint { position: absolute; z-index: 4; bottom: 92px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; font: 600 .88rem var(--font); white-space: nowrap; transition: opacity .6s var(--ease); max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.h3d-hint { position: absolute; z-index: 4; bottom: 148px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; font: 600 .88rem var(--font); white-space: nowrap; transition: opacity .6s var(--ease); max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 .h3d-hint kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin: 0 2px; border-radius: 6px; background: rgba(255, 255, 255, .16); font: 700 .78rem var(--font); text-align: center; }
 .h3d-hint.fade { opacity: 0; }
 
@@ -74,7 +89,9 @@
 .h3d-caption.on { opacity: 1; transform: none; }
 [data-mode='film'] .h3d-intro, [data-mode='film'] .h3d-labels, [data-mode='film'] .h3d-map, [data-mode='film'] .h3d-rooms, [data-mode='film'] .h3d-hint { opacity: 0 !important; pointer-events: none; }
 [data-mode='film'] .h3d-bar > :not(#tourBtn) { display: none; }
-[data-mode='film'] .h3d-bar { bottom: calc(9% + 14px); background: rgba(17, 18, 20, .35); }
+[data-mode='film'] .h3d-dock { bottom: calc(9% + 14px); }
+[data-mode='film'] .h3d-bar { background: rgba(17, 18, 20, .35); }
+[data-mode='film'] .h3d-next { display: none; }
 [data-mode='film'] .h3d-stage canvas#c { cursor: default; }
 
 /* fade between rooms, loading, no WebGL */
@@ -109,16 +126,17 @@
 .h3d-panel-actions { display: grid; gap: 10px; margin-top: auto; padding-top: 6px; }
 
 @media (max-width: 920px) {
-  .h3d-panel { position: absolute; z-index: 8; inset: auto 0 0 0; width: auto; max-height: 78%; border-radius: 22px 22px 0 0; border: 0; box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .5); margin: 0 !important; transform: translateY(105%); }
-  .h3d-panel.open { transform: none; }
+  .h3d-panel { position: absolute; z-index: 8; inset: auto 0 0 0; width: auto; max-height: 78%; border-radius: 22px 22px 0 0; border: 0; box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .5); margin: 0 !important; transform: translateY(105%); visibility: hidden; transition: transform .45s var(--ease), visibility 0s .45s; } /* closed: really gone, or it shows through the see-through bar of the browser */
+  .h3d-panel.open { transform: none; visibility: visible; transition: transform .45s var(--ease); }
   .h3d-intro { top: 14px; inset-inline: 16px; max-width: none; }
   .h3d-intro h1 { font-size: 1.55rem; margin: 8px 0 4px; }
   .h3d-intro p { font-size: .88rem; line-height: 1.65; }
   .h3d-map { top: 62px; inset-inline-end: 10px; width: 160px; height: 64px; border-radius: 12px; } /* over the ceiling, never over the floor you tap */
   .h3d-rooms { top: 10px; max-width: calc(100% - 20px); }
   .h3d-rooms button { padding: 8px 12px; font-size: .82rem; }
-  .h3d-hint { bottom: 84px; font-size: .8rem; white-space: normal; text-align: center; border-radius: 16px; width: max-content; }
-  .h3d-bar { bottom: 14px; }
+  .h3d-hint { bottom: 140px; font-size: .8rem; white-space: normal; text-align: center; border-radius: 16px; width: max-content; }
+  .h3d-dock { bottom: 14px; }
+  .h3d-next { width: 100%; max-width: 440px; } .h3d-next a { flex: 1; min-width: 0 !important; padding: 12px 10px; }
 }
 @media (max-width: 600px) {
   .h3d-btn span, .h3d-seg span { display: none; }
@@ -126,6 +144,12 @@
   .h3d-btn { padding: 11px; }
   .h3d-label { padding: 6px 11px 6px 8px; font-size: .82rem; }
   .h3d-intro p { display: none; }
+  .h3d { min-height: 420px; }
+}
+@media (max-width: 370px) {
+  .h3d-bar .h3d-cta { padding: 11px 13px; font-size: .88rem; }
+  .h3d-bar .h3d-btn { padding: 9px; } .h3d-bar .h3d-seg button { padding: 8px 9px; }
+  .h3d-next a { font-size: .86rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .h3d-label i { animation: none; }
