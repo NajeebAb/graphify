@@ -205,7 +205,7 @@ bowl=lambda r,h,m:lathe([(0,.004),(r*.42,.004),(r*.45,0),(r*.50,.004),(r*.74,h*.
 def fruit(x,y,z,r,kinds,n):
     a=0
     for i in range(n):
-        k=kinds[i%len(kinds)]; ring=0 if i<max(3,n-2) else 1; rr=r*(.50 if ring==0 else .12); a+=2*math.pi/max(3,n-2); o=put(k,0,0,0); T=Matrix.Translation(V(x+rr*math.cos(a),y+(.012 if ring==0 else .058),z+rr*math.sin(a)))@Matrix.Rotation(RNG.uniform(0,6),4,'Z')@Matrix.Translation((0,0,.036))@Matrix.Rotation(RNG.uniform(1.0,1.8) if k=='lemon' else RNG.uniform(-.3,.3),4,'X')@Matrix.Translation((0,0,-.045))
+        k=kinds[i%len(kinds)]; ring=0 if i<max(3,n-2) else 1; rr=r*(.47 if ring==0 else .12); a+=2*math.pi/max(3,n-2); o=put(k,0,0,0); T=Matrix.Translation(V(x+rr*math.cos(a),y+(.025 if ring==0 else .071),z+rr*math.sin(a)))@Matrix.Rotation(RNG.uniform(0,6),4,'Z')@Matrix.Translation((0,0,.036))@Matrix.Rotation(RNG.uniform(1.0,1.8) if k=='lemon' else RNG.uniform(-.3,.3),4,'X')@Matrix.Translation((0,0,-.045))
         for q in o: q.matrix_world=T@q.matrix_world
 drop(lambda o: tag(o)=='diningSet28' and matn(o)=='hl.ceramic'); place(bowl(.17,.075,M['potlight']),2.75,.778,5.45); fruit(2.75,.785,5.45,.17,['lemon'],7)
 drop(lambda o: tag(o)=='counterDecor9' and matn(o)=='hl.ceramic'); place(bowl(.165,.08,M['potdark']),3.12,.90,2.33); fruit(3.12,.908,2.33,.165,['food_apple_01','lemon'],7)

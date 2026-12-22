@@ -130,8 +130,16 @@ for o in OBJ:
             if h in CLOTHES: M.setdefault('c'+h,fabric('hl.c'+h,hexc(h),vary=.12)); s.material=M['c'+h]
             else: left[k]=left.get(k,0)+1
 print('KEPT',left)
+# the TV wall: the right-hand slab is the left one opened like a book, so the veins meet at the joint (x = 8 m)
+M['greym']=surface('hl.marblegreym',lambda b:tex(b,'gen/marble_grey.jpg',b.n('Mapping',i={0:b.n('VectorMath',operation='ADD',i={0:b.n('VectorMath',operation='MULTIPLY',i={0:b.n('NewGeometry').outputs['Position'],1:(-1,1,1)}).outputs[0],1:(16,0,0)}).outputs[0],3:(1/2.7,)*3}).outputs[0]),lambda b:ramp(b,noise(b,9,4),.063,.135),None,.0022,Specular_IOR_Level=.55)
 exec(open('furnish.py').read())
 exec(open('lights.py').read())
+bpy.context.view_layer.update(); book=0
+for o in bpy.data.objects:
+    if o.type!='MESH' or not o.name.startswith('x#'): continue
+    q=[o.matrix_world@Vector(c) for c in o.bound_box]; x0,x1,h=min(v.x for v in q),max(v.x for v in q),max(v.z for v in q)
+    if 7.99<x0<8.01 and 9.2<x1<9.4 and h>2.6 and min(v.y for v in q)>-.05: o.material_slots[0].material=M['greym']; book+=1
+print('BOOK',book); assert book==1
 bpy.ops.file.pack_all() if False else None
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f'home_{TIME}.blend'),compress=False)
 print('SAVED',TIME,len(S.objects),'objects')
