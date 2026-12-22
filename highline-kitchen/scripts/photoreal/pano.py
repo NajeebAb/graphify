@@ -29,6 +29,10 @@ for k in a[4].split(','):
     if os.path.exists(f) and w>2000: continue
     x,z=PTS[k]; cam.location=(x,-z,EYE); cam.rotation_euler=(math.pi/2,0,0); t=time.time()
     if CAPS: # the ceiling and floor caps are stretched by the projection anyway, so they are taken smaller, with six degrees shared with the band for an invisible join; the finished band is written last and marks the photo as done
-        cw=int(CAPS[0][5:]); shoot(f[:-4]+'_top.png',cw,90,up-6,32); shoot(f[:-4]+'_bot.png',cw,-dn+6,-90,32); shoot(f[:-4]+'_tmp.png',w,up,-dn,n); os.replace(f[:-4]+'_tmp.png',f)
+        cw=int(CAPS[0][5:])
+        for g,hi,lo in (('_top',90,up-6),('_bot',-dn+6,-90)): # a cap left by an interrupted run is kept when it belongs to this scene
+            q=f[:-4]+g+'.png'
+            if not (os.path.exists(q) and os.path.getmtime(q)>os.path.getmtime(f'home_{T}.blend')): shoot(q[:-4]+'_tmp.png',cw,hi,lo,32); os.replace(q[:-4]+'_tmp.png',q)
+        shoot(f[:-4]+'_tmp.png',w,up,-dn,n); os.replace(f[:-4]+'_tmp.png',f)
     else: S.render.filepath=f; bpy.ops.render.render(write_still=True)
     print('PANO',T,k,w,n,opt,round(time.time()-t,1),'s',flush=True)
