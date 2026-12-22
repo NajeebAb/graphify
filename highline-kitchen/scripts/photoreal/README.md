@@ -13,7 +13,7 @@ mkdir -p gen full
 # free (CC0) scans from Poly Haven
 venv/bin/python fetch.py model 1k calathea_orbifolia_01 food_apple_01 lemon modern_arm_chair_01 pachira_aquatica_01 potted_plant_04 searsia_lucida wooden_cutting_board
 venv/bin/python fetch.py tex 2k brown_leather herringbone_parquet knitted_fleece oak_veneer_01 poly_wool_herringbone rough_linen velour_velvet walnut_veneer_02
-venv/bin/python fetch.py hdri 4k suburban_garden && venv/bin/python fetch.py hdri 2k clarens_night_02
+venv/bin/python fetch.py hdri 4k suburban_garden
 
 npm --prefix ../.. run dev &              # the exporter opens the site (port 8888)
 node export.cjs                           # home.glb + plan.json: the real geometry

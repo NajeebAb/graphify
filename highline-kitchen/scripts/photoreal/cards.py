@@ -19,5 +19,6 @@ if __name__ == '__main__':
         p = f'{src}/{f}.png'
         if not os.path.exists(p): print('waiting for', p); continue
         im = whole(p).convert('RGB'); w = 1600; pic = cut(im, yaw, pit, fov, w, 1000); pic.save(OUT + k + '.webp', quality=84, method=6); pic.resize((800, 500), Image.LANCZOS).save(OUT + k + '-s.webp', quality=82, method=6)
+        if k == 'tour-evening': cut(im, -34, -6, 66, 1200, 1300).save(OUT + 'sign-in.webp', quality=80, method=6)
         if k == 'tour-kitchen': cut(im, yaw, pit, fov, 1200, 630).save(OUT + k + '.jpg', quality=86, progressive=True)
         print(k)
