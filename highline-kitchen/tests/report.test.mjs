@@ -60,5 +60,6 @@ test('the weekly page gives every order in full and what the staff did; the mont
   for (const part of ['سارة &lt;b&gt;', '0500000000', 'جدة - السلامة', 'أبي جزيرة', 'اتصلت', 'المساء', '14 م²', 'مودرن', 'الأحد 20 ديسمبر، 6:30 م', 'السبت 26 ديسمبر، 5:00 م', 'data:image/jpeg;base64,AAAA', 'وش سووا الموظفين']) assert.ok(h.includes(part), part);
   assert.equal(r.moved[0].steps.length, 2); assert.ok(!h.includes('الشهر') && !h.includes('undefined')); assert.match(reportText(r), /الأسبوع اللي قبله: 0/);
   const m = reportHtml(monthReport(list, '2026-12', now)); assert.ok(!m.includes('<article>') && !m.includes('الأسبوع'));
+  for (const [r2, w] of [[weekReport([], '2026-12-24', now), 'هالأسبوع'], [monthReport([], '2026-12', now), 'هالشهر']]) { const e = reportHtml(r2); assert.ok(e.includes('ما اكتمل أي طلب ' + w)); assert.ok(!/\$\{|undefined|NaN/.test(e)); }
   assert.match(reportHtml(weekReport([], '2026-12-24', now)), /ما تغيّرت حالة أي طلب هالأسبوع/);
 });
