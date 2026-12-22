@@ -2,10 +2,8 @@
 // or paint), a floating console, tall display towers with LED-lit staggered shelves, and a panel with a lit niche.
 // Run-local coordinates: x along the wall (0..L), z from the wall (0) into the room.
 import * as THREE from '/vendor/three.module.min.js';
-import { box, rbox, mesh, planeGeo, cylGeo, sphGeo, latheGeo, circleGeo, cachedTex, sized, RUG_Y } from './kit.js';
+import { box, rbox, mesh, planeGeo, cylGeo, sphGeo, latheGeo, RUG_Y, rng } from './kit.js';
 import { front, H, FRONT_T } from './builders.js';
-import { concreteTexture, marbleTexture, rng } from './textures.js';
-import { TVSTYLES, CABINETS } from '../designs.js';
 import { sofa } from './furnish.js';
 
 const TD = 0.4; // tower / niche panel depth
@@ -13,29 +11,6 @@ const CD = 0.42, CB = 0.22, CH = 0.36; // floating console: depth, height above 
 const T = 0.025; // shelf and side thickness
 const TOP = H.ceil; // towers and panels run to the ceiling
 const SHELVES = [0.53, 0.95, 1.37, 1.79, 2.21, 2.63];
-const SOFA = { walnut: ['#6f7b66', '#d9cdb8'], marble: ['#d9d0c1', '#2b2b2d'], slats: ['#b9a58c', '#6f7b66'], white: ['#7f868e', '#e9e2d6'] };
-
-/** Materials only TV units use, made once per palette. */
-function mats(P) {
-  if (P.tvm) return P.tvm;
-  const S = (o) => P.own(new THREE.MeshStandardMaterial(o)), Ph = (o) => P.own(new THREE.MeshPhysicalMaterial(o));
-  const id = TVSTYLES[P.design.tvstyle] ? P.design.tvstyle : 'walnut', st = TVSTYLES[id], [sofa, pillow] = SOFA[id];
-  const stone = cachedTex('tv-stone', () => concreteTexture('#bcb9b3', 23)), marble = cachedTex('tv-marble', () => marbleTexture('#f2efe9', '#9a8a70', 17));
-  const slab = (tex, w, h, pw, ph, i, o) => { const t = P.own(sized(tex, w, h, pw, ph)); t.offset.set(i * 0.37, i * 0.21); return o(t); };
-  P.tvm = {
-    accent: S({ color: st.accent, roughness: 0.82 }),
-    liner: CABINETS[P.design.cabinet]?.wood ? P.front : P.darkWood, // the niche is lined with wood, as in the showroom
-    stone: (w, h, i) => slab(stone, w, h, 2.4, 1.2, i, (map) => S({ map, roughness: 0.9 })),
-    marble: (w, h, i) => slab(marble, w, h, 1.8, 0.9, i, (map) => Ph({ map, roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.08 })),
-    joint: S({ color: '#77736d', roughness: 0.9 }),
-    slat: CABINETS[P.design.cabinet]?.wood ? P.front : P.oak, backing: S({ color: '#24211f', roughness: 0.9 }),
-    bezel: S({ color: '#0d0d0e', roughness: 0.4, metalness: 0.3 }),
-    screen: Ph({ color: '#060607', roughness: 0.2, clearcoat: 0.45, clearcoatRoughness: 0.3 }), // soft sheen: sharp reflections read as stripes from afar
-    speaker: S({ color: '#1b1b1c', roughness: 0.95 }),
-    sofa: S({ color: sofa, roughness: 0.97 }), pillow: S({ color: pillow, roughness: 0.95 }),
-  };
-  return P.tvm;
-}
 
 // ---------- small display objects ----------
 const VASE = [[0, 0], [0.05, 0.004], [0.075, 0.07], [0.05, 0.18], [0.03, 0.22], [0.035, 0.24]];
@@ -60,7 +35,7 @@ function ornament(g, P, x, y, z, seed, wide = 0.3) {
 // ---------- parts ----------
 /** Feature wall behind the screen, from x0 to x1, floor to ceiling. `hole`: the screen's outline (run-local). */
 function featureWall(g, P, x0, x1, kind, hole) {
-  const M = mats(P), w = x1 - x0, slabs = Math.max(1, Math.round(w / 1.2)), sw = w / slabs;
+  const M = P.tvm, w = x1 - x0, slabs = Math.max(1, Math.round(w / 1.2)), sw = w / slabs;
   if (kind === 'stone' || kind === 'marble') {
     for (let i = 0; i < slabs; i++) box(g, sw - 0.004, TOP, 0.03, M[kind](sw, TOP, i), x0 + sw * (i + 0.5), TOP / 2, 0.015, { shadow: false });
     for (let i = 1; i < slabs; i++) box(g, 0.004, TOP, 0.026, M.joint, x0 + sw * i, TOP / 2, 0.013, { shadow: false });
@@ -80,21 +55,19 @@ function featureWall(g, P, x0, x1, kind, hole) {
 
 /** Wall-mounted screen with a soundbar; a warm halo behind it in the evening. */
 function screen(g, P, tv, zWall) {
-  const M = mats(P), z = zWall + 0.06; // TV body centre, as on a wall bracket
-  mesh(g, planeGeo(tv.w + 1.3, tv.h + 1.0), P.pool, tv.x, tv.y, zWall + 0.004, { shadow: false, receive: false });
+  const M = P.tvm, z = zWall + 0.06; // TV body centre, as on a wall bracket
   rbox(g, tv.w + 0.012, tv.h + 0.012, 0.04, M.bezel, tv.x, tv.y, z, {}, 0.004);
   mesh(g, planeGeo(tv.w, tv.h), M.screen, tv.x, tv.y, z + 0.024, { shadow: false, receive: false }); // 4 mm proud of the body
 }
 
 /** Floating console under the screen, with drawers and an LED wash underneath. */
 function consoleUnit(g, P, x0, x1, seed) {
-  const M = mats(P), len = x1 - x0, cx = (x0 + x1) / 2, top = CB + CH;
+  const M = P.tvm, len = x1 - x0, cx = (x0 + x1) / 2, top = CB + CH;
   box(g, len, CH, CD - FRONT_T, P.carcass, cx, CB + CH / 2, (CD - FRONT_T) / 2);
   const n = Math.max(2, Math.round(len / 0.7)), cw = len / n;
   for (let i = 0; i < n; i++) front(g, P, cw, CH, x0 + cw * (i + 0.5), CB + CH / 2, CD - FRONT_T, 'drawer');
   // evening: LED strip under the front edge washing the floor
   box(g, len - 0.06, 0.008, 0.01, P.toe, cx, CB - 0.005, CD - 0.06, { shadow: false, receive: false });
-  mesh(g, planeGeo(len, 0.5), P.toeGlow, cx, 0.003, CD - 0.06 + 0.25, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
   // soundbar and a few objects on top
   const sb = Math.min(1.0, len * 0.4);
   rbox(g, sb, 0.065, 0.1, M.speaker, cx, top + 0.033, 0.22, {}, 0.02);
@@ -120,7 +93,6 @@ function tower(g, P, x0, w, seed, mirror) {
     const f = (i % 2 === 0) !== mirror ? 0.36 : 0.64, dx = x0 + T + inW * f; // staggered divider, alternating per row
     box(g, T * 0.8, gap, TD - 0.03, P.carcass, dx, mid, (TD + 0.012) / 2);
     box(g, inW - 0.02, 0.008, 0.012, P.led, cx, next - T / 2 - 0.006, TD - 0.05, { shadow: false }); // LED under the shelf above
-    mesh(g, planeGeo(inW - 0.02, gap - 0.01), P.glow, cx, mid, 0.013, { shadow: false, receive: false });
     const wideLeft = f > 0.5, ox = wideLeft ? (x0 + T + dx) / 2 : (dx + x0 + w - T) / 2, room = inW * (wideLeft ? f : 1 - f);
     if (r() < 0.85) ornament(g, P, ox, y + T / 2, TD * 0.5, seed * 7 + i, room);
   });
@@ -130,7 +102,7 @@ function tower(g, P, x0, w, seed, mirror) {
 
 /** Full-height panel in the accent colour with a lit, wood-lined niche. */
 function nichePanel(g, P, x0, w, seed) {
-  const M = mats(P), cx = x0 + w / 2, ow = Math.min(0.36, w * 0.5), oy = 1.05, oh = 0.8, side = (w - ow) / 2, dep = 0.22;
+  const M = P.tvm, cx = x0 + w / 2, ow = Math.min(0.36, w * 0.5), oy = 1.05, oh = 0.8, side = (w - ow) / 2, dep = 0.22;
   box(g, side, TOP, TD, M.accent, x0 + side / 2, TOP / 2, TD / 2);
   box(g, side, TOP, TD, M.accent, x0 + w - side / 2, TOP / 2, TD / 2);
   box(g, ow, oy, TD, M.accent, cx, oy / 2, TD / 2);
@@ -141,7 +113,6 @@ function nichePanel(g, P, x0, w, seed) {
   box(g, ow, 0.012, dep, M.liner, cx, oy + oh - 0.006, TD - dep / 2);
   for (const sx of [-1, 1]) box(g, 0.012, oh, dep, M.liner, cx + sx * (ow / 2 - 0.006), oy + oh / 2, TD - dep / 2);
   box(g, ow - 0.04, 0.008, 0.012, P.led, cx, oy + oh - 0.02, TD - 0.04, { shadow: false });
-  mesh(g, planeGeo(ow - 0.03, oh - 0.03), P.glow, cx, oy + oh / 2, TD - dep + 0.012, { shadow: false, receive: false });
   ornament(g, P, cx, oy + 0.012, TD - dep / 2, seed, ow);
 }
 
@@ -175,6 +146,5 @@ export function buildLivingRoom(P, { x, z, len, lampSide = -1 }) {
     mesh(g, cylGeo(0.01, 0.01, 1.45, 10), P.darkSteel, lx, 0.73, z);
     mesh(g, cylGeo(0.17, 0.2, 0.26, 32, true), P.opal, lx, 1.5, z);
   }
-  mesh(g, circleGeo(0.9, 32), P.aoBlob, x, 0.003, z, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
   return g;
 }

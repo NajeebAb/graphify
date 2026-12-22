@@ -1,7 +1,7 @@
 // Cabinet runs, worktops, appliances and hoods. Built in run-local space:
 // x along the run (0..L), cabinet back at z=0 (wall), fronts facing +z.
 import * as THREE from '/vendor/three.module.min.js';
-import { box, rbox, mesh, cylGeo, sphGeo, torGeo, planeGeo, circleGeo, sized } from './kit.js';
+import { boxGeo, box, rbox, mesh, cylGeo, sphGeo, torGeo, planeGeo, circleGeo } from './kit.js';
 import { shelfDecor, counterDecor, stool } from './decor.js';
 
 export const H = { plinth: 0.1, base: 0.87, wallBottom: 1.45, wallTop: 2.35, ceil: 2.75, sill: 1.1, winTop: 2.2 };
@@ -34,6 +34,18 @@ function handle(g, P, kind, fw, fh, cx, cy, zf) {
   }
 }
 
+/** Bead round a door panel, w × h: from the frame's edge a small step, then a slope down to the panel (z = 0). */
+const BEAD = [[0, 0.0084], [0, 0.0056], [0.0035, 0.005], [0.0085, 0.0026], [0.0115, 0]], beads = new Map();
+function mouldingGeo(w, h) {
+  const key = w.toFixed(4) + '|' + h.toFixed(4); if (beads.has(key)) return beads.get(key);
+  const pos = [], nor = [], idx = [], ring = ([d, z]) => [[-w / 2 + d, -h / 2 + d, z], [w / 2 - d, -h / 2 + d, z], [w / 2 - d, h / 2 - d, z], [-w / 2 + d, h / 2 - d, z]], IN = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+  for (let s = 0; s + 1 < BEAD.length; s++) {
+    const a = ring(BEAD[s]), b = ring(BEAD[s + 1]), run = BEAD[s + 1][0] - BEAD[s][0], drop = BEAD[s][1] - BEAD[s + 1][1], len = Math.hypot(run, drop);
+    for (let k = 0; k < 4; k++) { const n = pos.length / 3, j = (k + 1) % 4; pos.push(...a[k], ...a[j], ...b[j], ...b[k]); for (let q = 0; q < 4; q++) nor.push(IN[k][0] * drop / len, IN[k][1] * drop / len, run / len); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx); beads.set(key, geo); return geo;
+}
+
 export function front(g, P, w, h, cx, cy, zf, kind = 'doorR') {
   const fw = w - GAP * 2, fh = h - GAP * 2;
   if (P.st.door === 'shaker' && fh > 0.1) {
@@ -44,6 +56,7 @@ export function front(g, P, w, h, cx, cy, zf, kind = 'doorR') {
     rbox(g, fw, rail, FRONT_T * 0.8, P.front, cx, cy - fh / 2 + rail / 2, zr, {}, 0.005);
     rbox(g, rail, fh - rail * 2, FRONT_T * 0.8, P.front, cx - fw / 2 + rail / 2, cy, zr, {}, 0.005);
     rbox(g, rail, fh - rail * 2, FRONT_T * 0.8, P.front, cx + fw / 2 - rail / 2, cy, zr, {}, 0.005);
+    mesh(g, mouldingGeo(fw - rail * 2, fh - rail * 2), P.front, cx, cy, zf + FRONT_T * 0.555); // the shaped bead between frame and panel
   } else {
     rbox(g, fw, fh, FRONT_T, P.front, cx, cy, zf + FRONT_T / 2, {}, 0.006);
   }
@@ -60,13 +73,11 @@ function faucet(g, P, x, y, z) {
   mesh(g, cylGeo(0.026, 0.03, 0.05, 20), mat, x, y + 0.025, z);
   const curve = new THREE.CatmullRomCurve3([[0, 0.04, 0], [0, 0.3, 0], [0, 0.39, 0.06], [0, 0.36, 0.17], [0, 0.29, 0.2]].map((p) => new THREE.Vector3(...p)));
   const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.012, 12, false), mat);
-  tube.position.set(x, y, z); tube.castShadow = true; g.add(tube); P.own(tube.geometry);
+  tube.position.set(x, y, z); tube.castShadow = true; g.add(tube);
   mesh(g, cylGeo(0.006, 0.006, 0.09, 8), mat, x + 0.045, y + 0.08, z, { rot: [0, 0, -0.9] });
 }
 function sinkBasin(g, P, cx, ctTop, zc, w = 0.52, d = 0.4, depth = 0.2) {
-  const basin = new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: 1, roughness: 0.3, side: THREE.BackSide });
-  P.own(basin);
-  mesh(g, P.own(new THREE.BoxGeometry(w, depth, d)), basin, cx, ctTop - depth / 2, zc, { shadow: false });
+  mesh(g, boxGeo(w, depth, d), P.basin, cx, ctTop - depth / 2, zc, { shadow: false });
   mesh(g, circleGeo(0.03, 20), P.darkSteel, cx, ctTop - depth + 0.002, zc, { rot: [-Math.PI / 2, 0, 0], shadow: false });
 }
 function hob(g, P, cx, ctTop, zc) {
@@ -113,7 +124,7 @@ function hood(g, P, type, cx, w) {
     const ht = H.wallTop - (hb + 0.1);
     // 4-sided cylinder rotated 45deg = square frustum; scale the holder (after rotation) to a rectangle
     const frustum = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.5, ht, 4, 1), P.front);
-    P.own(frustum.geometry); frustum.rotation.y = Math.PI / 4; frustum.castShadow = true; frustum.receiveShadow = true;
+    frustum.rotation.y = Math.PI / 4; frustum.castShadow = true; frustum.receiveShadow = true;
     const holder = new THREE.Group(); holder.add(frustum);
     holder.scale.set((w - 0.08) / (0.5 * Math.SQRT2), 1, 0.46 / (0.5 * Math.SQRT2));
     holder.position.set(cx, hb + 0.1 + ht / 2, 0.23); g.add(holder);
@@ -139,7 +150,6 @@ function glassUnit(g, P, w, wh, cx, wy, seed) {
   box(g, w, wh, 0.012, P.carcass, cx, wy, 0.006);                                   // back
   for (const sx of [-1, 1]) box(g, t, wh, D, P.carcass, cx + sx * (w / 2 - t / 2), wy, D / 2);
   box(g, w, t, D, P.carcass, cx, yb + t / 2, D / 2); box(g, w, t, D, P.carcass, cx, yt - t / 2, D / 2);
-  mesh(g, planeGeo(w - 0.05, wh - 0.05), P.glow, cx, wy, 0.014, { shadow: false, receive: false }); // light washing the back
   box(g, w - 0.06, 0.008, 0.012, P.led, cx, yt - t - 0.005, D - 0.05, { shadow: false });
   const shelfYs = [yb + t, yb + wh * 0.36, yb + wh * 0.68];
   shelfYs.forEach((sy, i) => {
@@ -163,13 +173,13 @@ export function buildRun(run, P) {
   const st = P.st;
   const wallUnits = run.wall;
   let x = 0;
-  const cuts = [], strips = [], doorSpans = [];
+  const cuts = [], strips = [];
   const wallIdx = !run.wall ? [] : run.modules.map(([ty], i) => [ty, i]).filter(([ty, i]) => !ty.startsWith('tall') && !(ty === 'hob' && st.hood !== 'integrated')
     && !(st.shelves && (ty === 'drawers' || ty === 'dish')) && !(ty === 'sink' && run.window)).map(([, i]) => i);
   const glassMode = P.design.glass || 'none';
   const glassAt = new Set(glassMode === 'full' ? wallIdx : glassMode === 'accent' && wallIdx.length >= 2 ? [wallIdx[0], wallIdx[wallIdx.length - 1]] : glassMode === 'accent' ? wallIdx : []);
   run.modules.forEach(([type, w], idx) => {
-    const cx = x + w / 2, tall = type.startsWith('tall');
+    const cx = x + w / 2, tall = type.startsWith('tall'), under = st.crown ? 0.058 : 0; // doors end below the cornice
     const topY = tall ? H.wallTop : type === 'sink' ? H.base - 0.2 : H.base;
     box(g, w, H.plinth, DEPTH - 0.06, P.plinth, cx, H.plinth / 2, (DEPTH - 0.06) / 2);
     box(g, w, topY - H.plinth, DEPTH, P.carcass, cx, (topY + H.plinth) / 2, DEPTH / 2);
@@ -179,7 +189,7 @@ export function buildRun(run, P) {
       const hs = type === 'hob' ? [baseH / 2, baseH / 2] : [baseH * 0.48, baseH * 0.3, baseH * 0.22];
       let y = y0; for (const h of hs) { front(g, P, w, h, cx, y + h / 2, zf, 'drawer'); y += h; }
     } else if (type === 'tall-fridge') {
-      const lh = 1.32, uh = topY - y0 - lh;
+      const lh = 1.32, uh = topY - y0 - lh - under;
       front(g, P, w, lh, cx, y0 + lh / 2, zf, 'tallR'); front(g, P, w, uh, cx, y0 + lh + uh / 2, zf, 'doorR');
     } else if (type === 'tall-oven') {
       front(g, P, w, 0.3, cx, y0 + 0.15, zf, 'drawer');
@@ -187,7 +197,7 @@ export function buildRun(run, P) {
       oven(g, P, w, y0 + 0.6, 0.6, cx, zf);
       rbox(g, w - 0.02, 0.38, FRONT_T, P.blackGlass, cx, y0 + 1.4, zf + FRONT_T / 2, {}, 0.004);
       box(g, 0.06, 0.012, 0.002, P.display, cx + w / 2 - 0.09, y0 + 1.53, zf + FRONT_T + 0.001, { shadow: false });
-      const rest = topY - (y0 + 1.6);
+      const rest = topY - (y0 + 1.6) - under;
       front(g, P, w, rest, cx, y0 + 1.6 + rest / 2, zf, 'doorR');
     } else if (type === 'dish') {
       front(g, P, w, baseH, cx, y0 + baseH / 2, zf, 'drawer');
@@ -217,20 +227,18 @@ export function buildRun(run, P) {
       } else if (!windowHere) {
         const glass = glassAt.has(idx);
         if (glass) glassUnit(g, P, w, wh, cx, wy, idx + x);
-        else { box(g, w, wh, WALL_DEPTH, P.carcass, cx, wy, WALL_DEPTH / 2); doors(g, P, w, wh, cx, wy, WALL_DEPTH, 'wall'); }
+        else { box(g, w, wh, WALL_DEPTH, P.carcass, cx, wy, WALL_DEPTH / 2); doors(g, P, w, wh - under, cx, wy - under / 2, WALL_DEPTH, 'wall'); }
         if (type === 'hob') box(g, w - 0.02, 0.012, 0.3, P.brushed, cx, H.wallBottom - 0.007, 0.2, { shadow: false }); // slim hood visor
-        // under-cabinet LED strip (+ soft glow planes; real area lights are added by the viewer)
+        // under-cabinet LED strip
         box(g, w - 0.04, 0.01, 0.015, P.led, cx, H.wallBottom - 0.006, WALL_DEPTH - 0.04, { shadow: false });
-        mesh(g, planeGeo(w - 0.02, 0.38), P.glow, cx, H.wallBottom - 0.19, 0.013, { shadow: false, receive: false });
-        mesh(g, planeGeo(w - 0.02, 0.4), P.glow, cx, ctTop + 0.002, 0.2, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
         strips.push([x + 0.02, x + w - 0.02]);
-        if (!glass) doorSpans.push([x, x + w]); // no downlight wash painted on glass
       }
       // backsplash slab (full height behind hood/shelves, below the window otherwise)
       const bTop = windowHere ? H.sill : hoodHere || shelves ? H.wallTop : H.wallBottom;
       const bh = bTop - ctTop;
       const m = P.counterMat(w, bh); m.map.offset.set(x / 1.6, 0);
       box(g, w, bh, 0.012, m, cx, ctTop + bh / 2, 0.006, { shadow: false });
+      if (type === 'corner' && !idx) box(g, 0.012, bh, DEPTH, P.counterMat(DEPTH, bh), 0.006, ctTop + bh / 2, DEPTH / 2, { shadow: false }); // round the corner, to where the side run's slab begins
       if (windowHere) { const sm = P.counterMat(w * 0.95, 0.12); rbox(g, 0.9, 0.025, 0.16, sm, cx, H.sill + 0.012, 0.03, {}, 0.004); }
     }
     if (st.crown && (tall || (wallUnits && type !== 'sink' && !(st.shelves && (type === 'drawers' || type === 'dish')) && !(type === 'hob' && st.hood !== 'integrated'))))
@@ -266,14 +274,10 @@ export function buildRun(run, P) {
     counterDecor(g, P, run.role, L, ctTop, run);
   }
 
-  // soft contact shadow on the floor along the plinth (day) / toe-kick LED wash (evening)
-  mesh(g, planeGeo(L, 0.3), P.aoFade, L / 2, 0.002, DEPTH - 0.06 + 0.15, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
-  if (seating) mesh(g, planeGeo(L, 0.3), P.aoFade, L / 2, 0.002, -0.17, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, Math.PI] });
-  box(g, L - 0.04, 0.008, 0.01, P.toe, L / 2, 0.014, DEPTH - 0.06 + 0.006, { shadow: false, receive: false });
-  mesh(g, planeGeo(L, 0.34), P.toeGlow, L / 2, 0.003, DEPTH - 0.06 + 0.17, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
+  // toe-kick LED strip
+  box(g, L - 0.04, 0.007, 0.012, P.toe, L / 2, H.plinth - 0.005, DEPTH - 0.035, { shadow: false, receive: false }); // under the cabinets' front edge, washing the floor
   if (seating) {
-    box(g, L - 0.04, 0.008, 0.01, P.toe, L / 2, 0.014, -0.006, { shadow: false, receive: false });
-    mesh(g, planeGeo(L, 0.34), P.toeGlow, L / 2, 0.003, -0.17, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, Math.PI] });
+    box(g, L - 0.04, 0.007, 0.012, P.toe, L / 2, H.plinth - 0.005, -0.01, { shadow: false, receive: false });
   }
 
   // bulkhead (gypsum soffit) with downlights above wall runs
@@ -282,12 +286,6 @@ export function buildRun(run, P) {
     for (let sx = 0.45; sx < L - 0.2; sx += 0.9) {
       mesh(g, circleGeo(0.035, 20), P.spot, sx, H.wallTop - 0.001, 0.5, { rot: [Math.PI / 2, 0, 0], shadow: false, receive: false });
       mesh(g, torGeo(0.038, 0.004, 6, 24), P.spotRing, sx, H.wallTop - 0.002, 0.5, { rot: [Math.PI / 2, 0, 0], shadow: false });
-      // evening: light wash on the wall-unit doors below, and a pool on the worktop edge
-      if (doorSpans.some(([a, b]) => sx > a + 0.1 && sx < b - 0.1)) {
-        const wh = H.wallTop - H.wallBottom;
-        mesh(g, planeGeo(0.62, wh), P.scallop, sx, H.wallTop - wh / 2, WALL_DEPTH + FRONT_T + 0.004, { shadow: false, receive: false });
-        mesh(g, planeGeo(0.5, 0.36), P.pool, sx, ctTop + 0.003, 0.42, { shadow: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
-      }
     }
   }
   return { group: g, L, ctTop, strips: mergeSpans(strips) };

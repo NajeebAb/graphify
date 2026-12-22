@@ -68,7 +68,7 @@ function chipGroup(container, items, key, render) {
   }
 }
 chipGroup($('#optStyle'), STYLES, 'style', (id, s) => el('button', { className: 'style-card', title: s.descAr },
-  el('img', { src: `/img/designs/${id}.jpg`, alt: '', loading: 'lazy', width: 300, height: 200 }), el('span', { textContent: s.nameAr })));
+  el('img', { src: `/img/designs/${id}.webp`, alt: '', loading: 'lazy', width: 300, height: 200 }), el('span', { textContent: s.nameAr })));
 chipGroup($('#optLayout'), LAYOUTS, 'layout', (id, l) => {
   const b = el('button', { className: 'layout-card', title: l.descAr });
   b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${LAYOUT_ICONS[id] || ''}</svg>`;
@@ -100,7 +100,7 @@ chipGroup($('#optIsland'), ISLANDS, 'island', chip);
 chipGroup($('#optWFront'), WFRONTS, 'wfront', chip);
 chipGroup($('#optWFrame'), WFRAMES, 'wframe', (id, f) => swatch(f.nameAr, f.color));
 // TV units (preset cards are renders of each preset)
-chipGroup($('#optTvStyle'), TVSTYLES, 'tvstyle', (id, s) => el('button', { className: 'style-card' }, el('img', { src: `/img/designs/tv-${id}.jpg`, alt: '', loading: 'lazy', width: 300, height: 200 }), el('span', { textContent: s.nameAr })));
+chipGroup($('#optTvStyle'), TVSTYLES, 'tvstyle', (id, s) => el('button', { className: 'style-card' }, el('img', { src: `/img/designs/tv-${id}.webp`, alt: '', loading: 'lazy', width: 300, height: 200 }), el('span', { textContent: s.nameAr })));
 chipGroup($('#optDisplay'), DISPLAYS, 'display', chip);
 chipGroup($('#optNiche'), NICHES, 'niche', chip);
 chipGroup($('#optTvWall'), TVWALLS, 'tvwall', chip);
@@ -231,7 +231,7 @@ $('#useDesign').addEventListener('click', orderNow);
 // ---------- project summary image ----------
 const shotCache = new Map(); // design → snapshot, so ticking designs on and off does not re-render
 const keyOf = (d) => JSON.stringify(slim(d));
-const presetImg = (d) => (d.type === 'wardrobe' ? WSTYLES[d.wstyle].img : d.type === 'tv' ? `/img/designs/tv-${d.tvstyle}.jpg` : `/img/designs/${d.style}.jpg`);
+const presetImg = (d) => (d.type === 'wardrobe' ? WSTYLES[d.wstyle].img : d.type === 'tv' ? `/img/designs/tv-${d.tvstyle}.webp` : `/img/designs/${d.style}.webp`);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 async function shotsFor(ds) {
   if (studio && ds.some((d) => !shotCache.has(keyOf(d)))) {

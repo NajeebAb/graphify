@@ -30,6 +30,8 @@ export function homeDesigns(list) {
 }
 
 const win = (centre, w = HOME.WIN_W) => ({ kind: 'window', from: centre - w / 2, to: centre + w / 2, y0: HOME.SILL, y1: HOME.WIN_TOP });
+/** Tall glass doors to the garden. */
+const glazing = (centre, w) => ({ kind: 'window', from: centre - w / 2, to: centre + w / 2, y0: 0.06, y1: 2.42 });
 /** A standing point and the direction to look (yaw 0 = toward -z, the back wall; positive turns left). */
 const stand = (x, z, lookX, lookZ, lookY = 1.25) => ({ pos: [x, z], yaw: Math.atan2(-(lookX - x), -(lookZ - z)), pitch: Math.atan2(lookY - HOME.EYE, Math.hypot(lookX - x, lookZ - z)) });
 
@@ -59,7 +61,7 @@ export function homePlan({ kitchen, wardrobe, tv }) {
     { id: 'back', axis: 'x', at: -WALL / 2, t: WALL, from: -WALL, to: W + WALL, normal: [0, -1],
       openings: zones.filter((z) => z.spec.windowX != null).map((z) => win(z.ox + z.spec.windowX)) },
     { id: 'front', axis: 'x', at: D + WALL / 2, t: WALL, from: -WALL, to: W + WALL, normal: [0, 1],
-      openings: [win(2.6, 1.6), { kind: 'entrance', from: entranceX - 0.5, to: entranceX + 0.5, y0: 0, y1: HOME.DOOR_H }, win(cx0 + 3.2, 1.6)] },
+      openings: [glazing(2.6, 2.4), { kind: 'entrance', from: entranceX - 0.5, to: entranceX + 0.5, y0: 0, y1: HOME.DOOR_H }, glazing(cx0 + 3.2, 2.4)] },
     { id: 'left', axis: 'z', at: -WALL / 2, t: WALL, from: 0, to: D, normal: [-1, 0], openings: [] },
     { id: 'right', axis: 'z', at: W + WALL / 2, t: WALL, from: 0, to: D, normal: [1, 0], openings: [] },
     { id: 'partition', axis: 'z', at: px, t: PART, from: 0, to: D, normal: null, openings: [door] },

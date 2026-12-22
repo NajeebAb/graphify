@@ -2,7 +2,9 @@
 // glass / open / door / sliding fronts, interior LED, and an optional display island.
 // Run-local coordinates: x along the run (0..L), z from the wall (0) to the front (WD).
 import * as THREE from '/vendor/three.module.min.js';
-import { box, rbox, mesh, planeGeo, cylGeo, RUG_Y } from './kit.js';
+import { box, rbox, mesh, planeGeo, cylGeo, torGeo, RUG_Y } from './kit.js';
+import { turned } from './decor.js';
+import { garmentGeo, shoeGeo, soleGeo } from './clothes.js';
 import { front, H, FRONT_T, GAP } from './builders.js';
 import { sumW } from './layout.js';
 
@@ -13,26 +15,29 @@ const T = 0.018, BASE = 0.08;
 const rnd = (seed) => { let s = Math.floor(seed * 9973) % 2147483647 || 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
 
 function rail(g, P, x0, x1, y) {
-  mesh(g, cylGeo(0.011, 0.011, x1 - x0, 12), P.chrome, (x0 + x1) / 2, y, WD * 0.5, { shadow: false, rot: [0, 0, Math.PI / 2] });
+  mesh(g, cylGeo(0.011, 0.011, x1 - x0, 20), P.chrome, (x0 + x1) / 2, y, WD * 0.5, { rot: [0, 0, Math.PI / 2] });
 }
 function garments(g, P, x0, x1, y, len, seed) {
   rail(g, P, x0 + 0.01, x1 - 0.01, y);
-  const r = rnd(seed), n = Math.max(1, Math.floor((x1 - x0 - 0.06) / 0.066));
+  const r = rnd(seed), n = Math.max(1, Math.floor((x1 - x0 - 0.06) / 0.058));
   for (let k = 0; k < n; k++) {
-    const h = len * (0.78 + r() * 0.22), x = x0 + 0.04 + k * ((x1 - x0 - 0.08) / Math.max(1, n - 1));
-    rbox(g, 0.026, h, 0.42 - r() * 0.04, P.cloth[Math.floor(r() * P.cloth.length)], x, y - 0.035 - h / 2, WD * 0.5, {}, 0.01);
+    const h = len * (0.8 + r() * 0.2), x = x0 + 0.045 + k * ((x1 - x0 - 0.09) / Math.max(1, n - 1)), kind = Math.floor(r() * 5), long = len > 1;
+    const m = mesh(g, garmentGeo(kind, long), P.cloth[Math.floor(r() * P.cloth.length)], x, y - 0.045, WD * 0.5); m.scale.set(1, h, 0.94 + r() * 0.1); m.rotation.y = (r() - 0.5) * 0.22;
+    mesh(g, torGeo(0.016, 0.0016, 6, 16, Math.PI * 1.3), P.chrome, x, y - 0.002, WD * 0.5, { rot: [0, Math.PI / 2, 0] }); mesh(g, cylGeo(0.0016, 0.0016, 0.04, 6), P.chrome, x, y - 0.036, WD * 0.5);
   }
 }
 function stacks(g, P, cx, w, y, seed) {
   const r = rnd(seed), sw = Math.min(0.3, w / 2 - 0.06);
-  for (const sx of [-1, 1]) for (let j = 0, n = 2 + Math.floor(r() * 3); j < n; j++)
-    rbox(g, sw, 0.05, 0.26, P.cloth[Math.floor(r() * P.cloth.length)], cx + sx * (w / 4), y + 0.026 + j * 0.052, 0.3, {}, 0.012);
+  for (const sx of [-1, 1]) for (let j = 0, n = 2 + Math.floor(r() * 3), yy = y + 0.001; j < n; j++) {
+    const t = 0.03 + r() * 0.008, a = sw - r() * 0.018, b = 0.27 - r() * 0.02, x = cx + sx * (w / 4) + (r() - 0.5) * 0.008, z = 0.31 + (r() - 0.5) * 0.01, m = P.cloth[Math.floor(r() * P.cloth.length)];
+    rbox(g, a, t, b, m, x, yy + t / 2, z, {}, t * 0.46); yy += t * 0.985; // folded knitwear: soft, round-edged
+  }
 }
 function shoes(g, P, cx, w, y, seed) {
-  const r = rnd(seed), n = Math.max(1, Math.floor((w - 0.06) / 0.17));
+  const r = rnd(seed), n = Math.max(1, Math.floor((w - 0.06) / 0.2));
   for (let k = 0; k < n; k++) {
-    const x = cx - (w - 0.06) / 2 + 0.085 + k * ((w - 0.06 - 0.17) / Math.max(1, n - 1)), m = r() < 0.4 ? P.leather : P.cloth[Math.floor(r() * P.cloth.length)];
-    for (const dx of [-0.038, 0.038]) rbox(g, 0.068, 0.07, 0.25, m, x + dx, y + 0.035, 0.32, {}, 0.02);
+    const x = n > 1 ? cx - (w - 0.06) / 2 + 0.1 + k * ((w - 0.06 - 0.2) / (n - 1)) : cx, kind = Math.floor(r() * 3), m = r() < 0.45 ? P.leather : P.cloth[Math.floor(r() * P.cloth.length)];
+    for (const s of [-1, 1]) { const o = mesh(g, shoeGeo(kind), kind === 0 ? m : P.leather === m ? m : P.cloth[3], x + s * 0.048, y, 0.33); o.scale.x = s; const sole = mesh(g, soleGeo(kind), kind === 0 ? P.ceramic : P.plinth, x + s * 0.048, y, 0.33); sole.scale.x = s; }
   }
 }
 function shelf(g, P, cx, w, y) { box(g, w - T, 0.018, WD - 0.04, P.carcass, cx, y, (WD - 0.04) / 2 + 0.01); }
@@ -52,9 +57,12 @@ function section(g, P, kind, cx, w, seed) {
     for (const [i, y] of [0.28, 0.52, 0.76, 1.0, 1.24].entries()) { shelf(g, P, cx, w, y); shoes(g, P, cx, w, y + 0.009, seed + i); }
     shelf(g, P, cx, w, 1.62); stacks(g, P, cx, w, 1.629, seed + 9);
   }
-  // top shelf with bags / boxes
+  // top shelf with lidded boxes
   const r = rnd(seed + 5);
-  for (const sx of [-1, 1]) if (r() < 0.8) rbox(g, Math.min(0.3, w / 2 - 0.05), 0.16 + r() * 0.06, 0.28, r() < 0.5 ? P.leather : P.cloth[Math.floor(r() * P.cloth.length)], cx + sx * (w / 4), 2.115 + 0.1, 0.3, {}, 0.02);
+  for (const sx of [-1, 1]) if (r() < 0.8) {
+    const bw = Math.min(0.3, w / 2 - 0.05), h = 0.13 + r() * 0.05, m = r() < 0.5 ? P.leather : P.cloth[Math.floor(r() * P.cloth.length)], x = cx + sx * (w / 4), y = 2.1245;
+    rbox(g, bw - 0.008, h, 0.29, m, x, y + h / 2, 0.32, {}, 0.004); rbox(g, bw, 0.034, 0.298, m, x, y + h, 0.32, {}, 0.005); box(g, 0.07, 0.016, 0.002, P.wframe, x, y + h * 0.5, 0.466);
+  }
 }
 
 function glassDoors(g, P, cx, w, h, y) {
@@ -85,7 +93,6 @@ export function buildWardrobeRun(run, P, design) {
     if (inside) {
       section(g, P, kind, cx, w, i * 1.7 + (run.role === 'left' ? 31 : 0));
       shelf(g, P, cx, w, 2.115);
-      mesh(g, planeGeo(w - 0.04, TOP - BASE - 0.1), P.glow, cx, (TOP + BASE) / 2, 0.014, { shadow: false, receive: false }); // LED washing the back
     }
     if (fronts === 'glass') glassDoors(g, P, cx, w, fh, fy);
     else if (fronts === 'slab') {
@@ -124,7 +131,7 @@ export function buildWardrobeIsland(P, { x, z, len }) {
   for (const dz of [-d / 2 + 0.01, d / 2 - 0.01]) box(g, len, 0.03, 0.02, P.wframe, x, h - 0.015, z + dz);
   for (const dx of [-len / 2 + 0.01, len / 2 - 0.01]) box(g, 0.02, 0.03, d, P.wframe, x + dx, h - 0.015, z);
   box(g, len - 0.02, 0.012, d - 0.02, P.clearGlass, x, h + 0.004, z, { shadow: false, receive: false });
-  mesh(g, cylGeo(0.23, 0.23, 0.4, 32), P.fabric, x + len / 2 + 0.55, 0.22, z + 0.55);
+  mesh(g, turned('pouf', [[0, 0.03], [0.205, 0.03], [0.226, 0.045], [0.232, 0.08], [0.231, 0.33], [0.226, 0.345], [0.233, 0.36], [0.231, 0.4], [0.214, 0.425], [0.15, 0.44], [0, 0.445]], 64, 3), P.fabric, x + len / 2 + 0.55, 0, z + 0.55);
   mesh(g, cylGeo(0.235, 0.235, 0.03, 32), P.wframe, x + len / 2 + 0.55, 0.015, z + 0.55);
   return g;
 }

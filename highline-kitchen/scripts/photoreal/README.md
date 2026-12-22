@@ -35,4 +35,28 @@ python3 cards.py                          # still pictures for the home page
 | `pano.py` | One 360° photo: a sharp band around the horizon, smaller pictures for ceiling and floor. |
 | `shots.py` | Ordinary camera views, for checking a corner quickly. |
 
-To change one photo, delete its files in `full/`, then run `batch.sh`, `publish.py` and `cards.py` again.
+## The designer's own pictures
+
+`public/img/hero.webp` and `public/img/designs/*.webp` (6 kitchens, 4 TV units) are renders of the designer's presets.
+
+```sh
+node export-styles.cjs                    # styles/<preset>.glb and .json
+venv/bin/python textures-styles.py        # colours, stones and floors for those presets
+venv/bin/python style.py -- modern day out/modern.png 1200 800 256       # a kitchen
+venv/bin/python style.py -- tv-walnut day out/tv-walnut.png 1200 800 256 # a TV unit (style-tv.py adds the living room)
+```
+
+`export.cjs` and `export-styles.cjs` read the scene as it was before the live 3D got its own light (`createPalette` in
+`kit.js`). To export again, check out commit `750449eb` in a separate worktree, run its dev server and export from there.
+
+## Pictures and models for the live 3D
+
+The live 3D on `/design` and `/home3d` uses lighter copies of the same scans:
+
+| File | What it makes |
+| --- | --- |
+| `web-textures.py` | `public/img/tex/`: wood, stone, cloth and leather, with their reliefs. |
+| `web-models.py` | `public/models/`: sofa, chairs, stools, plants, fruit. |
+| `web-garden.py` | The garden seen through the windows. |
+
+To change one photo of the tour, delete its files in `full/`, then run `batch.sh`, `publish.py` and `cards.py` again.

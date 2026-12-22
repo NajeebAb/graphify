@@ -33,7 +33,7 @@ $$('[data-count]').forEach((el) => cio.observe(el));
 const strip = $('#styleStrip');
 for (const [id, s] of Object.entries(STYLES)) {
   const a = Object.assign(document.createElement('a'), { href: `/design?style=${id}`, title: 'صمّم مطبخ ' + s.nameAr });
-  a.append(Object.assign(document.createElement('img'), { src: `/img/designs/${id}.jpg`, alt: 'مطبخ ' + s.nameAr, loading: 'lazy' }),
+  a.append(Object.assign(document.createElement('img'), { src: `/img/designs/${id}.webp`, alt: 'مطبخ ' + s.nameAr, loading: 'lazy' }),
     Object.assign(document.createElement('span'), { textContent: s.nameAr }));
   strip?.append(a);
 }

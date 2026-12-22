@@ -134,3 +134,14 @@
   for = "/tour/*"
   [headers.values]
     Cache-Control = "public, max-age=86400, stale-while-revalidate=2592000"
+
+# Surfaces and furniture of the live 3D: the same
+[[headers]]
+  for = "/img/tex/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=2592000"

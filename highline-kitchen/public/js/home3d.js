@@ -5,23 +5,22 @@
 //           and on phones, optionally, turn the phone to look around.
 import * as THREE from '/vendor/three.module.min.js';
 import { OrbitControls } from '/vendor/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from '/vendor/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from '/vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '/vendor/addons/postprocessing/RenderPass.js';
 import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
-import { defaultQuality } from './kitchen3d.js';
-import { setTextureScale } from './3d/textures.js';
-import { createPalette, onTextureLoad, texturesSettled } from './3d/kit.js';
+import { defaultQuality, modelsFor } from './kitchen3d.js';
+import { createPalette } from './3d/palette.js';
+import { createReal } from './3d/real.js';
+import { createStill } from './3d/still.js';
+import { loadModels } from './3d/models.js';
 import { homePlan, HOME } from './3d/homeplan.js';
 import { buildApartment } from './3d/apartment.js';
 import { makeGrid, blockRect, inflate, nearestFree, findPath, moveWithCollision, isFree, lineFree } from './3d/nav.js';
 import { track, chaikin, polyPath, glideProfile, damp, dampAngle, smoothstep } from './3d/camrig.js';
 
-const MOODS = {
-  day: { exposure: 0.95, env: 0.38, hemi: 0.24, key: 1.7, fill: 4.2, fillColor: '#fff3e2', pendant: 0, bloom: [0.1, 0.35, 1.6], bgTop: '#f1ede7', bgBottom: '#d9d2c7', sky: '#fffaf2', ground: '#a8957d' },
-  evening: { exposure: 1.05, env: 0.12, hemi: 0.1, key: 0, fill: 3.6, fillColor: '#ffcf9a', pendant: 3.2, bloom: [0.42, 0.45, 0.95], bgTop: '#26282d', bgBottom: '#121214', sky: '#6d7fa8', ground: '#3a2c20' },
-};
+// Behind the model, and the soft glow around lamps.
+const MOODS = { day: { bloom: [0.035, 0.45, 3], bgTop: '#f6f3ee', bgBottom: '#ded7cc' }, evening: { bloom: [0.05, 0.5, 2.4], bgTop: '#2b2d33', bgBottom: '#141416' } };
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
@@ -31,12 +30,11 @@ const DOLL_FOV = 38;
 
 export function createHomeViewer(canvas, { quality = defaultQuality(), mood: startMood = 'day', intro = true, onLabels, onWalk, onMode, onReady } = {}) {
   const high = quality === 'high';
-  setTextureScale(high ? 1 : 0.5);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.25 : 1.75);
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
@@ -44,9 +42,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const bgCanvas = Object.assign(document.createElement('canvas'), { width: 2, height: 256 });
   const bgTex = new THREE.CanvasTexture(bgCanvas); bgTex.colorSpace = THREE.SRGBColorSpace;
   scene.background = bgTex;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
+  // the model's soft shadow on the ground, seen from above only
+  const shadeCanvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  { const g = shadeCanvas.getContext('2d'), n = 128, d = g.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = (v) => smoothstep(0, 0.2, Math.min(v, n - 1 - v) / n); d.data[(y * n + x) * 4 + 3] = 150 * f(x) * f(y); } g.putImageData(d, 0, 0); }
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadeCanvas), color: 0, transparent: true, depthWrite: false })); shade.rotation.x = -Math.PI / 2; shade.position.y = -0.31; scene.add(shade);
 
   const camera = new THREE.PerspectiveCamera(DOLL_FOV, 1, 0.5, 120);
   const controls = new OrbitControls(camera, canvas);
@@ -54,19 +53,6 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   controls.minPolarAngle = 0.12; controls.maxPolarAngle = 1.32;
   controls.minAzimuthAngle = -1.45; controls.maxAzimuthAngle = 1.45; // always from the front half: the back wall never hides a room
   controls.screenSpacePanning = false;
-
-  // ---- lights (a fixed set: counts never change, so shaders never recompile) ----
-  const hemi = new THREE.HemisphereLight('#fffaf2', '#a8957d', 0.24); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fff1dc', 1.7); key.castShadow = true;
-  key.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
-  Object.assign(key.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 45 });
-  scene.add(key, key.target);
-  const fills = Array.from({ length: 3 }, () => { const l = new THREE.PointLight('#ffcf9a', 0, 0, 2); scene.add(l); return l; });
-  const pendants = Array.from({ length: 3 }, (_, i) => {
-    const l = new THREE.SpotLight('#ffd09a', 0, 0, 0.78, 0.85, 2);
-    l.castShadow = high && i === 1; l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.05; l.shadow.camera.far = 4;
-    scene.add(l, l.target); return l;
-  });
 
   let composer = null, bloom = null;
   if (high && renderer.capabilities.isWebGL2) {
@@ -76,13 +62,12 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.35, 1.6); composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
-  const dropComposer = () => { if (composer) { composer.dispose(); composer = null; bloom = null; pixelRatio = 1; renderer.setPixelRatio(1); resize(); } };
+  const dropComposer = () => { if (composer) { composer.dispose(); composer = null; bloom = null; pixelRatio = 1; renderer.setPixelRatio(1); scene.backgroundIntensity = 1; resize(); } };
 
   // ---- state ----
-  let plan = null, apt = null, palettes = null, grid = null, rawGrid = null, dirty = true, compiling = false;
-  const retired = [];
+  let plan = null, apt = null, palettes = null, grid = null, rawGrid = null, dirty = true, buildToken = 0;
   const invalidate = () => { dirty = true; };
-  const stopTexWatch = onTextureLoad(() => { renderer.shadowMap.needsUpdate = true; invalidate(); });
+  const real = createReal({ renderer, scene, high, onChange: invalidate });
   controls.addEventListener('change', () => { clampTarget(); invalidate(); });
   let light = { eve: startMood === 'evening' ? 1 : 0 }, lightTween = null;
   let mode = 'doll', move = null, film = null, swaying = true, swayFrom = performance.now(), dollHome = null;
@@ -92,56 +77,26 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
 
   function applyMood() {
     const D = MOODS.day, E = MOODS.evening, e = light.eve;
-    renderer.toneMappingExposure = mix(D.exposure, E.exposure, e);
-    scene.environmentIntensity = mix(D.env, E.env, e);
-    hemi.intensity = mix(D.hemi, E.hemi, e);
-    hemi.color.lerpColors(new THREE.Color(D.sky), new THREE.Color(E.sky), e); hemi.groundColor.lerpColors(new THREE.Color(D.ground), new THREE.Color(E.ground), e);
-    key.intensity = mix(D.key, E.key, e);
-    // fill lamps light the rooms from inside; from above their reflections on polished marble read as glare spots,
-    // so the view from above gets soft ambient light instead
-    const fillScale = mode === 'walk' ? 1 : 0;
-    for (const l of fills) { l.intensity = l.userData.on ? mix(D.fill, E.fill, e) * fillScale : 0; l.color.lerpColors(new THREE.Color(D.fillColor), new THREE.Color(E.fillColor), e); }
-    hemi.intensity += (1 - fillScale) * 0.12 * e + fillScale * 0.4 * (1 - e); // and daylight bounces around inside
-    for (const l of pendants) l.intensity = l.userData.on ? mix(D.pendant, E.pendant, e) : 0;
     if (bloom) { bloom.strength = mix(D.bloom[0], E.bloom[0], e); bloom.radius = mix(D.bloom[1], E.bloom[1], e); bloom.threshold = mix(D.bloom[2], E.bloom[2], e); }
     const g = bgCanvas.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
     const c = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), e).getHexString();
     grad.addColorStop(0, c(D.bgTop, E.bgTop)); grad.addColorStop(1, c(D.bgBottom, E.bgBottom));
-    g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true;
-    if (palettes) for (const p of Object.values(palettes)) p.applyLight({ eve: e, lamps: 1 }, { real: false });
-    if (apt) {
-      apt.ceiling.emissiveIntensity = mix(0.45, 0.05, e);
-      for (const fm of apt.glow) { fm.led.emissiveIntensity = mix(0.5, 4.2, e); fm.glow.opacity = mix(0.05, 0.55, e); fm.gypsum.emissiveIntensity = mix(0.45, 0.06, e); }
-    }
+    g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true; scene.backgroundIntensity = composer ? mix(3.1, 1.5, e) : 1; // the film-like tone curve would grey it
+    real.setLight({ eve: e, lamps: 1 });
     invalidate();
   }
 
   // ---- build ----
-  function build(designs) {
-    if (apt) { scene.remove(apt.group); retired.push({ apt, palettes }); }
-    plan = homePlan(designs);
-    palettes = { kitchen: createPalette(designs.kitchen, { fake: true }), living: createPalette(designs.tv, { fake: true }), closet: createPalette(designs.wardrobe, { fake: true }) };
-    apt = buildApartment(plan, palettes);
-    scene.add(apt.group); apt.group.updateMatrixWorld(true);
-    const { W, D } = plan.size;
-    key.target.position.set(W / 2, 0, D / 2); key.position.set(W / 2 + 6, 13, D / 2 + 9); key.target.updateMatrixWorld();
-    // evening fill lamps, high and back: softer reflections on glossy floors
-    fills.forEach((l, i) => { const z = plan.zones[i]; l.position.set((z.x0 + z.x1) / 2, 2.6, D / 2 - 0.4); l.userData.on = true; });
-    pendants.forEach((l, i) => {
-      const lamp = apt.lamps[i]; l.userData.on = !!lamp;
-      if (lamp) { l.position.set(...lamp.pos); l.target.position.set(lamp.pos[0], 0, lamp.pos[2]); l.target.updateMatrixWorld(); }
-    });
-    buildNav();
-    applyMood(); setVisibility(mode); renderer.shadowMap.needsUpdate = true;
-    compiling = true;
-    const settle = new Promise((r) => setTimeout(r, 6000));
-    Promise.race([renderer.compileAsync(scene, camera), settle]).catch(() => {}).then(() => {
-      compiling = false; invalidate();
-      if (!dollHome) { dollHome = fitDoll(); setDollCamera(dollHome); if (intro && !reducedMotion()) startIntro(); }
-      readyResolve(); onReady?.();
-      // dispose the previous model only after the new one has been drawn
-      requestAnimationFrame(() => { while (retired.length) { const r = retired.pop(); r.apt.dispose(); Object.values(r.palettes).forEach((p) => p.dispose()); } });
-    });
+  // the apartment is laid out with plain meshes (they also serve the walking map and the tap on the floor); what is drawn is made from them by real.js
+  async function build(designs) {
+    const token = ++buildToken, list = [designs.kitchen, designs.tv, designs.wardrobe]; await loadModels([...list.flatMap(modelsFor), 'chair', 'stems', 'fruit']); if (token !== buildToken) return;
+    const next = homePlan(designs), P = { kitchen: createPalette(designs.kitchen), living: createPalette(designs.tv), closet: createPalette(designs.wardrobe) }, a = buildApartment(next, P), { room, tagOf, spaceOf } = a;
+    if (!(await real.mount(a.group, { room, tagOf, spaceOf, cell: high ? 0.05 : 0.085, passes: high ? 12 : 7, wait: 15000, target: composer?.readBuffer, camera })) || token !== buildToken) return;
+    if (palettes) Object.values(palettes).forEach((p) => p.dispose()); plan = next; palettes = P; apt = a;
+    const { W, D } = plan.size; shade.position.set(W / 2, -0.31, D / 2); shade.scale.set(W + 3.4, D + 3.4, 1);
+    buildNav(); applyMood(); setVisibility(mode);
+    if (!dollHome) { dollHome = fitDoll(); setDollCamera(dollHome); if (intro && !reducedMotion()) startIntro(); }
+    invalidate(); readyResolve(); onReady?.();
   }
 
   // occupancy grid from what is actually there: every mesh that stands between the floor and head height blocks
@@ -162,14 +117,15 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
 
   // ---- visibility per mode ----
   let cutKey = '';
+  const showWall = (w, full) => { w.full.visible = full; w.stub.visible = !full; real.show(w.full.name, full); real.show(w.stub.name, !full); };
   function setVisibility(m) { setDetails(m === 'walk', true); setInside(m === 'walk', true); } // a new model starts in the current mode
   function updateCutaway(force = false) {
     if (!apt) return;
     const c = camera.position, k = apt.outer.map((w) => { const d = w.axis === 'x' ? (c.z - w.at) * w.normal[1] : (c.x - w.at) * w.normal[0]; return d > 0 ? 1 : 0; }).join('');
     if (k === cutKey && !force) return;
     cutKey = k;
-    apt.outer.forEach((w, i) => { const out = k[i] === '1'; w.stub.visible = out; w.full.visible = !out; });
-    renderer.shadowMap.needsUpdate = true;
+    apt.outer.forEach((w, i) => { const out = k[i] === '1'; showWall(w, !out); });
+    invalidate();
   }
 
   // ---- doll camera ----
@@ -210,11 +166,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   function startIntro() {
     const v = dollHome, C = v.t.toArray(), off = v.pos.clone().sub(v.t), r = Math.hypot(off.x, off.z), a = Math.atan2(off.x, off.z);
     const at = (da, h, rr) => [v.t.x + Math.sin(a + da) * rr, v.t.y + h, v.t.z + Math.cos(a + da) * rr];
-    const walls = apt.group.children.filter((o) => o.name?.startsWith('wall-') || o.name?.startsWith('stub-'));
-    walls.forEach((o) => (o.scale.y = 0.02));
+    const walls = /^(wall|stub)-/; real.rise(walls, 0.02);
     startMove([{ t: 0, p: at(0.85, v.dist * 1.05, r * 0.45), l: C, f: DOLL_FOV }, { t: 2.3, p: at(0.3, off.y * 1.2, r * 0.92), l: C }, { t: 4.4, p: v.pos.toArray(), l: C }], {
-      onTick: (t) => { const k = easeOut(Math.min(1, t / 2)); walls.forEach((o) => (o.scale.y = 0.02 + 0.98 * k)); if (k < 1) renderer.shadowMap.needsUpdate = true; },
-      done: () => { walls.forEach((o) => (o.scale.y = 1)); renderer.shadowMap.needsUpdate = true; controls.target.copy(v.t); controls.enabled = true; controls.update(); swaying = true; swayFrom = performance.now(); },
+      onTick: (t) => { const k = easeOut(Math.min(1, t / 2)); real.rise(walls, 0.02 + 0.98 * k); },
+      done: () => { real.rise(walls, 1); controls.target.copy(v.t); controls.enabled = true; controls.update(); swaying = true; swayFrom = performance.now(); },
     });
   }
 
@@ -252,10 +207,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   }
   // what is shown follows where the camera is: room details below the ceiling, full walls once inside
   let details = false, inside = false;
-  function setDetails(on, force = false) { if (on === details && !force) return; details = on; for (const o of apt.dollHidden) o.visible = on; invalidate(); }
+  function setDetails(on, force = false) { if (on === details && !force) return; details = on; for (const o of apt.dollHidden) o.visible = on; real.show('inside', on); invalidate(); }
   function setInside(on, force = false) {
     if (on === inside && !force) return; inside = on;
-    const was = mode; mode = on ? 'walk' : 'doll'; applyMood(); if (!on) updateCutaway(true); else { for (const w of apt.outer) { w.full.visible = true; w.stub.visible = false; } cutKey = ''; renderer.shadowMap.needsUpdate = true; } mode = was;
+    if (!on) updateCutaway(true); else { for (const w of apt.outer) showWall(w, true); cutKey = ''; } shade.visible = !on;
     camera.near = on ? 0.1 : 0.5; camera.updateProjectionMatrix();
   }
   const isInside = (p) => p[0] > 0.1 && p[0] < plan.size.W - 0.1 && p[2] > 0.1 && p[2] < plan.size.D - 0.35 && p[1] < 2.6;
@@ -370,7 +325,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
       { t: o + 4, p: orbit(0.15, 0.62, R * 0.95), l: C, f: DOLL_FOV },
       { t: o + 8, p: orbit(-0.35, 0.52, R * 0.8), l: C },
       { t: o + 12, p: [4.45, 3.3, D + 2.6], l: [2.6, 0.9, D / 2], f: 50, room: 'kitchen' }, // in over the solid wall, clear of the curtains
-      { t: o + 16, p: [4.3, 2.05, D - 0.55], l: [2.3, 1.0, 2.6], f: 62 },
+      { t: o + 16, p: [4.45, 2.05, D - 0.6], l: [2.3, 1.0, 2.6], f: 62 },
       { t: o + 21, p: [4.75, 1.55, Math.max(D - 2.95, arcZ + 0.3)], l: [1.7, 1.05, 1.3], f: 64 },
       { t: o + 26.5, p: [5.35, 1.55, arcZ], l: [2.2, 1.0, 2.2] },
       { t: o + 32.5, p: [Math.min(lz.x1 - 1.2, tvX + 1.7), 1.6, D - 0.85], l: [tvX - 0.3, 1.1, 0.3], room: 'living' },
@@ -414,7 +369,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     setDetails(k.p[1] < 2.7 || inNow); setInside(inNow); mode = inNow ? 'walk' : 'doll';
     camera.position.set(...k.p); camera.lookAt(k.l[0], k.l[1], k.l[2]); camera.fov = k.f; camera.updateProjectionMatrix();
     if (!inNow) updateCutaway(true);
-    controls.enabled = false; swaying = false; render(); return { p: k.p, inside: inNow };
+    controls.enabled = false; swaying = false; camera.updateMatrixWorld(); eye(99); render(); return { p: k.p, inside: inNow };
   }
   /** For tests: film samples that would pass through something at head height, 1.25-2.1 m (door heads at 2.15 pass over). Should be none. */
   function filmClearance() {
@@ -530,11 +485,15 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const ro = new ResizeObserver(resize); ro.observe(canvas);
   let running = true, frameReq = 0, last = 0, slow = 0, samples = 0, prev = performance.now();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); running = false; }, false);
-  function render() { if (composer) composer.render(); else renderer.render(scene, camera); }
+  canvas.addEventListener('webglcontextrestored', () => { running = true; real.capture(2); renderer.shadowMap.needsUpdate = true; invalidate(); }, false);
+  // inside, the picture brightens a little in the darker corners, as a photographer or the eye would
+  let lookUntil = 0; const SEE = 0.8, eye = (dt) => real.adapt(camera, plan && camera.position.x > plan.zones[2].x0 ? 1 : 0, inside ? SEE : 0, dt);
+  const draw = () => { real.prepare(camera, inside); if (composer) composer.render(); else renderer.render(scene, camera); }, still = createStill({ renderer, camera, draw });
+  function render() { draw(); still.moved(); }
   function loop(now) {
     frameReq = requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now; // slow devices still walk at real speed (walls are far thicker than one step)
-    if (!running || compiling || !plan) return;
+    if (!running || !plan) return;
     if (lightTween) { const k = Math.min(1, (now - lightTween.start) / lightTween.dur); light = { eve: mix(lightTween.from, lightTween.to, ease(k)) }; applyMood(); if (k === 1) lightTween = null; }
     if (move) { stepMove(now); dirty = true; }
     else if (mode === 'walk') { if (stepWalk(dt, now)) dirty = true; }
@@ -548,7 +507,9 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
       const k = Math.min(1, (now - pulseAnim.start) / 700); cursor.scale.setScalar(1 + k * 0.8); ringMat.opacity = 0.9 * (1 - k); discMat.opacity = 0.18 * (1 - k);
       if (k === 1) { pulseAnim = null; cursor.visible = false; cursor.scale.setScalar(1); ringMat.opacity = 0.9; discMat.opacity = 0.18; } dirty = true;
     }
-    if (!dirty) { last = 0; return; }
+    if (dirty) lookUntil = now + 2500;
+    if (now < lookUntil && eye(dt)) dirty = true;
+    if (!dirty) { last = 0; still.step(); return; }
     render(); dirty = false; emitLabels();
     if (composer && last) { samples++; if (now - last > 55) slow++; if (samples >= 30) { if (slow > 18) dropComposer(); samples = 0; slow = 0; } }
     last = now;
@@ -557,7 +518,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const api = {
     ready,
     /** designs: { kitchen, wardrobe, tv } (resolved). */
-    setDesigns(designs) { build(designs); },
+    setDesigns(designs) { build(designs).catch((e) => { console.error(e); readyResolve(); }); },
     enter, exit, tour, stopTour: () => stopTour(),
     walkTo: (x, z) => glideTo(x, z),
     get touring() { return !!film; },
@@ -584,13 +545,17 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     get position() { return { x: walk.x, z: walk.z, yaw: walk.yaw, walking: !!walk.glide }; },
     /** Screen position (CSS px, from the canvas' top left) of a world point; null when behind the camera. */
     project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight }; },
-    snapshot() { render(); return canvas.toDataURL('image/jpeg', 0.92); },
-    texturesSettled,
+    snapshot() { render(); still.finish(8); return canvas.toDataURL('image/jpeg', 0.92); },
+    /** Resolves once the light has been worked out (or after 20 s). */
+    async settled() { await ready; const t = performance.now(); while (!real.settled && performance.now() - t < 20000) await new Promise((r) => setTimeout(r, 80)); },
+    /** For tests: how far the light has got, and how big the scene is. */
+    get stats() { return { pass: real.pass, ...real.counts, light: real.lightAhead(camera, camera.position.x > plan.zones[2].x0 ? 1 : 0), iris: renderer.toneMappingExposure, calls: renderer.info.render.calls }; },
+    pause() { running = false; }, resume() { running = true; invalidate(); },
     resize,
     dispose() {
-      cancelAnimationFrame(frameReq); ro.disconnect(); controls.dispose(); stopTexWatch(); setGyro(false);
+      cancelAnimationFrame(frameReq); ro.disconnect(); controls.dispose(); setGyro(false);
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur);
-      apt?.dispose(); if (palettes) Object.values(palettes).forEach((p) => p.dispose()); composer?.dispose(); envTex.dispose(); pmrem.dispose(); renderer.dispose();
+      if (palettes) Object.values(palettes).forEach((p) => p.dispose()); composer?.dispose(); still.dispose(); real.dispose(); renderer.dispose();
     },
   };
   resize();
