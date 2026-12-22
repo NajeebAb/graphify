@@ -16,6 +16,7 @@ test('Excel: a workbook comes back with the same names, amounts, dates and perce
   assert.deepEqual(back[h + 1], ['أم "ريم" & <أبناؤها>', 20400.5, '2026-02-28', 0.45, '0506573897']);
   assert.deepEqual(back[h + 2], ['شركة الأفق', -120, '2024-02-29', 1, '0500000001']);
   assert.equal(back.at(-1)[1], 20280.5); // the total under the column
+  const mixed = await readTable(await workbook([{ name: "قسم 'أ'", title: 't', cols: [{ label: 'أ' }, { label: 'ب', type: 'money' }], rows: [['نسبة', { v: 40, type: 'pct' }]] }])); assert.deepEqual(mixed.at(-1), ['نسبة', 0.4]);
 });
 test('Excel: text that starts like a formula stays text', async () => {
   const back = await readTable(await workbook([{ name: 'x', cols: [{ label: 'a' }], rows: [['=1+1'], ['+966500000001'], ['@cmd']] }]));
