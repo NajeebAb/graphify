@@ -14,8 +14,8 @@ export const STATUS = {
 export const localPhone = (p) => (p ? '0' + p.slice(3) : '');
 
 const riyadh = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' });
-const day = (iso) => (iso ? riyadh.format(new Date(iso)) : '');
-const wanted = (o) => { const ds = o.designs?.length ? o.designs : o.design?.style || o.design?.type ? [o.design] : []; return ds.length ? sortByType(ds).map((d) => TYPE_NAME[d.type || 'kitchen']).join(' + ') : ''; };
+export const day = (iso) => (iso ? riyadh.format(new Date(iso)) : '');
+export const wanted = (o) => { const ds = o.designs?.length ? o.designs : o.design?.style || o.design?.type ? [o.design] : []; return ds.length ? sortByType(ds).map((d) => TYPE_NAME[d.type || 'kitchen']).join(' + ') : ''; };
 
 const COLS = [
   { label: 'رقم الطلب', w: 17, type: 'ltr' }, { label: 'التاريخ', w: 13, type: 'date' }, { label: 'الحالة', w: 13, align: 'center', bold: true },

@@ -96,11 +96,12 @@ export function makeOrderId(date = new Date(), rand = Math.random) {
   return `HK-${ymd}-${tail}`;
 }
 
-/** Apply a staff edit. Throws on invalid input. */
+/** Apply a staff edit. Throws on invalid input. Every change of state is kept with its time, for the owner's monthly report. */
 export function applyUpdate(order, patch = {}) {
-  const next = { ...order };
+  const next = { ...order }, at = new Date().toISOString();
   if (patch.status !== undefined) {
     if (!STATUSES.includes(patch.status)) throw new Error('bad status');
+    if (patch.status !== order.status) next.history = [...(order.history || []), { status: patch.status, at }].slice(-40);
     next.status = patch.status;
   }
   if (patch.staffNotes !== undefined) {
@@ -113,6 +114,6 @@ export function applyUpdate(order, patch = {}) {
       throw new Error('bad date');
     next.measureDate = m;
   }
-  next.updatedAt = new Date().toISOString();
+  next.updatedAt = at;
   return next;
 }

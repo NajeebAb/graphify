@@ -32,7 +32,7 @@ function styleBook() {
   const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
   const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>'], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>'], seen = new Map();
   const add = (list, x) => { let i = list.indexOf(x); if (i < 0) i = list.push(x) - 1; return i; };
-  const FMT = { date: 164, datetime: 165, num: 0 };
+  const FMT = { date: 164, datetime: 165, num: 0, money: 3 }; // 3: #,##0
   return {
     id({ fill, color, bold, size = 11, type, align = 'right', wrap, border = true }) {
       const key = [fill, color, bold, size, type, align, wrap, border].join();
@@ -47,7 +47,7 @@ function styleBook() {
   };
 }
 /**
- * sheet: { name, title, note, cols: [{ label, w, type: 'text'|'ltr'|'date'|'datetime'|'num'|'wrap', align }], rows: [[value | { v, fill, color }]] }
+ * sheet: { name, title, note, cols: [{ label, w, type: 'text'|'ltr'|'date'|'datetime'|'num'|'money'|'wrap', align }], rows: [[value | { v, fill, color }]] }
  * → an .xlsx Blob.
  */
 export function workbook({ name, title, note, cols, rows }) {
@@ -55,9 +55,9 @@ export function workbook({ name, title, note, cols, rows }) {
   const text = (ref, s, v) => `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
   const cell = (ref, raw, col, band) => {
     const { v, fill = band, color, bold = col.bold } = raw && typeof raw === 'object' ? raw : { v: raw };
-    const s = st.id({ fill, color, bold, type: col.type, align: col.align || (['date', 'datetime', 'num', 'ltr'].includes(col.type) ? 'center' : 'right'), wrap: col.type === 'wrap' });
+    const s = st.id({ fill, color, bold, type: col.type, align: col.align || (['date', 'datetime', 'num', 'money', 'ltr'].includes(col.type) ? 'center' : 'right'), wrap: col.type === 'wrap' });
     if (v == null || v === '') return `<c r="${ref}" s="${s}"/>`;
-    const n = col.type === 'date' || col.type === 'datetime' ? serial(String(v)) : col.type === 'num' && Number.isFinite(+v) ? +v : null;
+    const n = col.type === 'date' || col.type === 'datetime' ? serial(String(v)) : (col.type === 'num' || col.type === 'money') && Number.isFinite(+v) ? +v : null;
     return n === null ? text(ref, s, v) : `<c r="${ref}" s="${s}"><v>${n}</v></c>`;
   };
   // Row height from the longest wrapped cell, so nothing is cut off when the file opens

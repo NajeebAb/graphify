@@ -101,6 +101,9 @@ test('applyUpdate validates status, notes, date', () => {
   const u = applyUpdate(o, { status: 'scheduled', staffNotes: 'اتصلت', measureDate: '2026-12-22T16:00' });
   assert.equal(u.status, 'scheduled'); assert.equal(u.staffNotes, 'اتصلت'); assert.equal(u.measureDate, '2026-12-22T16:00');
   assert.ok(u.updatedAt);
+  assert.deepEqual(u.history, [{ status: 'scheduled', at: u.updatedAt }]);
+  assert.equal(applyUpdate(u, { status: 'scheduled', staffNotes: 'x' }).history.length, 1, 'saving again without a new state adds nothing');
+  assert.equal(applyUpdate(u, { status: 'closed' }).history.length, 2);
   assert.throws(() => applyUpdate(o, { status: 'hacked' }));
   assert.throws(() => applyUpdate(o, { measureDate: 'tomorrow' }));
   assert.deepEqual(STATUSES, ['new', 'contacted', 'scheduled', 'measured', 'closed', 'cancelled']);
