@@ -91,7 +91,7 @@ export function dialog({ title, sub = '', list = [], html = '', ok = 'حفظ', c
       const b = $('footer .btn:last-child', d); b.disabled = true; b.classList.add('wait');
       try { out = (await onSubmit?.(values(form, list), form, d)) ?? true; close(); } catch (x) { if (!x.code) console.error(x); if (!fieldError(form, x.info?.field, errText(x))) { err.textContent = errText(x); err.hidden = false; } } finally { b.disabled = false; b.classList.remove('wait'); }
     });
-    onOpen?.(form, d, close); d.showModal(); start = JSON.stringify(values(form, list)); const f = $('.fields input:not([type=checkbox]):not([type=date]),.fields select,.fields textarea', d); if (f && matchMedia('(hover: hover)').matches) f.focus();
+    onOpen?.(form, d, close); d.showModal(); start = JSON.stringify(values(form, list)); const f = $('[data-first]', d) || $('.fields input:not([type=checkbox]):not([type=date]),.fields select,.fields textarea', d); if (f && matchMedia('(hover: hover)').matches) f.focus();
   });
 }
 export const ask = (title, text, ok = 'نعم', danger = false) => dialog({ title, html: text ? `<p class="lead">${esc(text)}</p>` : '', ok, danger, onSubmit: () => true });
