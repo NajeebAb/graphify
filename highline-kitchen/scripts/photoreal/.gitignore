@@ -1,0 +1,10 @@
+venv/
+assets/
+gen/
+full/
+mini/
+depth/
+*.blend
+*.glb
+*.png
+plan.json

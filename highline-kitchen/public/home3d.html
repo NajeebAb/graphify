@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>بيتك كامل بالـ 3D — ادخل وتجوّل فيه | هاي لاين للمطابخ</title>
+  <title>جولة واقعية 360° داخل البيت وتصميمك بالـ 3D | هاي لاين للمطابخ</title>
   <link rel="canonical" href="https://highline-kitchen.com/home3d">
   <meta property="og:url" content="https://highline-kitchen.com/home3d">
   <meta property="og:type" content="website">
-  <meta name="description" content="شوف مطبخك وجلستك مع وحدة التلفزيون وغرفة الملابس في شقة واحدة بالـ 3D: لفّ حولها من فوق، أو ادخل وتجوّل فيها بنفسك كأنك فيها. من هاي لاين للمطابخ في جدة.">
+  <meta name="description" content="امشِ بنفسك داخل بيت من تصميم هاي لاين: المطبخ والجلسة ووحدة التلفزيون وغرفة الملابس بجولة واقعية 360° نهاراً وليلاً، ثم شوف تصميمك أنت بالـ 3D. مطابخ وخزائن في جدة.">
   <meta name="theme-color" content="#0f1011">
-  <meta property="og:title" content="بيتك كامل بالـ 3D | هاي لاين للمطابخ">
-  <meta property="og:description" content="مطبخك وجلستك وغرفة ملابسك في شقة واحدة… ادخل وتجوّل فيها بنفسك.">
-  <meta property="og:image" content="https://highline-kitchen.com/img/site/hero-1.webp">
+  <meta property="og:title" content="ادخل البيت وامشِ فيه بنفسك | هاي لاين للمطابخ">
+  <meta property="og:description" content="جولة واقعية 360° في المطبخ والجلسة وغرفة الملابس، نهاراً وليلاً.">
+  <meta property="og:image" content="https://highline-kitchen.com/img/home/tour-kitchen.jpg">
   <link rel="icon" href="/img/site/icon-32.png" sizes="32x32">
   <link rel="icon" href="/img/site/icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/img/site/icon-180.png">
@@ -21,8 +21,9 @@
   <script>document.documentElement.classList.add('js')</script>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/home3d.css">
+  <link rel="stylesheet" href="/css/photo-tour.css">
 </head>
-<body class="h3d-page" data-mode="doll" data-mood="day">
+<body class="h3d-page" data-view="photo" data-mode="doll" data-mood="day">
   <header class="site-header solid" id="header">
     <div class="wrap header-in">
       <a href="/" class="brand" aria-label="هاي لاين للمطابخ">
@@ -48,15 +49,28 @@
 
   <main class="h3d" id="h3d">
     <div class="h3d-stage" id="stage">
+      <canvas id="photo" aria-label="جولة 360 درجة داخل البيت: اسحب للتلفّت، واضغط على الدوائر البيضاء للمشي"></canvas>
       <canvas id="c" aria-label="مجسم ثلاثي الأبعاد لبيتك: المطبخ والجلسة وغرفة الملابس"></canvas>
+      <div class="h3d-tags" id="tags"></div>
       <div class="h3d-labels" id="labels" aria-hidden="false"></div>
       <div class="h3d-lb top" aria-hidden="true"></div><div class="h3d-lb bottom" aria-hidden="true"></div>
       <div class="h3d-caption" id="caption" aria-live="polite"><b></b><span></span></div>
 
       <div class="h3d-intro" id="intro">
-        <span class="h3d-kicker"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg>جديد • تجربة 3D</span>
-        <h1>بيتك كامل <span>بالـ 3D</span></h1>
-        <p>مطبخك وجلستك مع وحدة التلفزيون وغرفة ملابسك في شقة واحدة… لفّ حولها من فوق، أو <b>ادخل وتجوّل فيها بنفسك</b>.</p>
+        <span class="h3d-kicker"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg><span data-for="photo">جديد • جولة واقعية 360°</span><span data-for="live">تجربة 3D</span></span>
+        <h1 data-for="photo">ادخل البيت <span>وامشِ فيه بنفسك</span></h1>
+        <h1 data-for="live">بيتك كامل <span>بالـ 3D</span></h1>
+        <p data-for="photo">المطبخ والجلسة ووحدة التلفزيون وغرفة الملابس من تصميم هاي لاين، بكل تفاصيلها، نهاراً وليلاً.<small>مشاهد مرسومة بدقة من التصميم، وليست تصويراً لمشروع منفّذ.</small></p>
+        <p data-for="live">مطبخك وجلستك مع وحدة التلفزيون وغرفة ملابسك في شقة واحدة… لفّ حولها من فوق، أو <b>ادخل وتجوّل فيها بنفسك</b>.</p>
+      </div>
+
+      <div class="h3d-view" id="viewSeg" role="group" aria-label="طريقة العرض">
+        <button type="button" data-view="photo" aria-pressed="true"><svg class="ic"><use href="/img/icons.svg#i-globe"/></svg><span>جولة واقعية</span></button>
+        <button type="button" data-view="live" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg><span>تصميمك 3D</span></button>
+      </div>
+      <div class="h3d-card" id="tagCard" role="dialog" aria-labelledby="tagTitle" hidden>
+        <button type="button" class="h3d-x" id="tagClose" aria-label="إغلاق"><svg class="ic"><use href="/img/icons.svg#i-close"/></svg></button>
+        <h2 id="tagTitle"></h2><p></p><a class="btn btn-red btn-sm" href="/design">صمّم مثله على مقاسك</a>
       </div>
 
       <nav class="h3d-rooms" id="rooms" aria-label="انتقل إلى غرفة" hidden></nav>
@@ -66,7 +80,7 @@
       <div class="h3d-bar" id="bar">
         <button type="button" class="h3d-cta" id="enterBtn"><svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg>ادخل وتجوّل</button>
         <button type="button" class="h3d-btn" id="tourBtn" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-spark"/></svg><span>جولة سينمائية</span></button>
-        <button type="button" class="h3d-btn" id="exitBtn" hidden><svg class="ic"><use href="/img/icons.svg#i-cube"/></svg>شوف من فوق</button>
+        <button type="button" class="h3d-btn" id="exitBtn" hidden><svg class="ic"><use href="/img/icons.svg#i-close"/></svg><span data-for="live">شوف من فوق</span><span data-for="photo">خروج</span></button>
         <div class="h3d-seg" id="moodSeg" role="group" aria-label="الإضاءة">
           <button type="button" data-mood="day" aria-pressed="true"><svg class="ic"><use href="/img/icons.svg#i-sun"/></svg><span>نهار</span></button>
           <button type="button" data-mood="evening" aria-pressed="false"><svg class="ic"><use href="/img/icons.svg#i-moon"/></svg><span>ليل</span></button>
@@ -78,7 +92,7 @@
       </div>
 
       <div class="h3d-fade" id="fade"></div>
-      <div class="h3d-loading" id="loading"><span class="h3d-spinner"></span><b>جاري بناء بيتك...</b><small>المطبخ • الجلسة • غرفة الملابس</small></div>
+      <div class="h3d-loading" id="loading"><span class="h3d-spinner"></span><b data-for="photo">نفتح لك الباب...</b><b data-for="live">جاري بناء بيتك...</b><small>المطبخ • الجلسة • غرفة الملابس</small></div>
       <div class="h3d-nogl" id="nogl" hidden>
         <h2>جهازك ما يدعم العرض ثلاثي الأبعاد</h2>
         <p>جرّب من متصفح Chrome أو Safari بنسخة حديثة، أو تصفّح تصاميمنا الجاهزة.</p>

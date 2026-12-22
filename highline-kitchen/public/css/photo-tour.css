@@ -1,0 +1,63 @@
+/* The realistic 360° tour on /home3d: it shares the stage and the glass controls (home3d.css) with the live 3D model. */
+.h3d-stage canvas#photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; outline: none; }
+[data-view='photo'] canvas#c,
+[data-view='live'] canvas#photo,
+[data-view='photo'] .h3d-labels,
+[data-view='live'] .h3d-tags { visibility: hidden; pointer-events: none; }
+[data-view='photo'] [data-for='live'],
+[data-view='live'] [data-for='photo'] { display: none !important; }
+[data-view='photo'] .h3d-stage { background: #23201d; }
+[data-view='photo'] .h3d-stage::after { box-shadow: none; }
+.h3d-stage.busy canvas#photo { cursor: progress !important; }
+
+/* intro over a photo: white text on a soft dark edge, so the picture itself stays clean */
+[data-view='photo'][data-mode='doll'] .h3d-stage::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(to top, rgba(12, 11, 10, .74), rgba(12, 11, 10, .32) 36%, rgba(12, 11, 10, 0) 64%); }
+[data-view='photo'] .h3d-intro { top: auto; bottom: 108px; max-width: 620px; color: #fff; text-shadow: 0 1px 22px rgba(0, 0, 0, .35); }
+[data-view='photo'] .h3d-intro h1 { font-size: clamp(2rem, 4.4vw, 3.7rem); line-height: 1.16; letter-spacing: -.015em; }
+[data-view='photo'] .h3d-intro h1 span { color: #fff; }
+[data-view='photo'] .h3d-intro p { color: rgba(255, 255, 255, .92); font-size: 1.06rem; }
+[data-view='photo'] .h3d-intro small { display: block; margin-top: 4px; font-size: .84rem; color: rgba(255, 255, 255, .74); }
+[data-view='photo'] .h3d-kicker { background: rgba(255, 255, 255, .16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; text-shadow: none; }
+[data-view='photo'] .h3d-kicker .ic { color: #fff; }
+
+/* switch between the two views */
+.h3d-view { position: absolute; z-index: 5; top: 16px; inset-inline-start: 16px; display: inline-flex; gap: 3px; padding: 4px; border-radius: 999px; background: rgba(17, 18, 20, .58); color: #fff; border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); }
+.h3d-view[hidden] { display: none; }
+.h3d-view button { display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer; border-radius: 999px; padding: 9px 15px; font: 700 .86rem var(--font-h); color: rgba(255, 255, 255, .78); background: transparent; transition: background .25s, color .25s; white-space: nowrap; }
+.h3d-view .ic { width: 17px; height: 17px; }
+.h3d-view button:hover { color: #fff; }
+.h3d-view button[aria-pressed='true'] { background: #fff; color: var(--ink); }
+[data-view='live'] .h3d-intro { top: 78px; }
+[data-mode='film'] .h3d-view,
+[data-mode='film'] .h3d-tags { opacity: 0; pointer-events: none; }
+
+/* detail tags in the photos, and the card they open */
+.h3d-tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; direction: ltr; }
+.h3d-tag { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; transition: opacity .35s var(--ease); will-change: transform; }
+.h3d-tag::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+.h3d-tag i { position: absolute; inset: 5px; border-radius: 50%; background: var(--red); border: 3px solid #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .45); transition: transform .25s var(--ease); }
+.h3d-tag span { position: absolute; bottom: 36px; left: 50%; transform: translate(-50%, 6px); direction: rtl; padding: 7px 12px; border-radius: 10px; background: rgba(17, 18, 20, .84); color: #fff; font: 700 .82rem var(--font-h); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s var(--ease); }
+.h3d-tag:hover i, .h3d-tag:focus-visible i { transform: scale(1.25); }
+.h3d-tag:hover span, .h3d-tag:focus-visible span { opacity: 1; transform: translate(-50%, 0); }
+.h3d-tag:focus-visible { outline: none; }
+.h3d-tag:focus-visible i { box-shadow: 0 0 0 4px rgba(255, 255, 255, .7); }
+.h3d-tag[data-off] { opacity: 0; pointer-events: none; }
+.h3d-card { position: absolute; z-index: 5; inset-inline-start: 16px; bottom: 96px; width: min(340px, calc(100% - 32px)); padding: 20px 22px 22px; background: #fff; color: var(--ink); border-radius: 18px; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .7); display: grid; gap: 8px; justify-items: start; opacity: 0; transform: translateY(12px); transition: opacity .25s, transform .3s var(--ease); }
+.h3d-card[hidden] { display: none; }
+.h3d-card.on { opacity: 1; transform: none; }
+.h3d-card h2 { font-size: 1.2rem; padding-inline-end: 44px; }
+.h3d-card p { color: #4a4642; line-height: 1.75; font-size: .95rem; }
+.h3d-card .btn { margin-top: 6px; }
+.h3d-card .h3d-x { position: absolute; top: 14px; inset-inline-end: 14px; }
+
+@media (max-width: 920px) {
+  .h3d-view { top: 10px; inset-inline: 0; margin-inline: auto; width: max-content; }
+  [data-mode='walk'] .h3d-view { display: none; } /* phones: the room chips take this place while walking */
+  [data-view='live'] .h3d-intro { top: 66px; }
+  [data-view='photo'] .h3d-intro { bottom: 88px; inset-inline: 18px; }
+  [data-view='photo'] .h3d-intro h1 { font-size: clamp(2rem, 8.6vw, 2.8rem); }
+  .h3d-card { bottom: 84px; inset-inline: 12px; width: auto; }
+}
+@media (max-width: 600px) {
+  [data-view='photo'] .h3d-intro p { display: block; font-size: .95rem; }
+}

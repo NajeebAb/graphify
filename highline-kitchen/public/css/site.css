@@ -33,8 +33,15 @@ p { margin: 0; }
 .h3p-visual:hover img { transform: scale(1.035); }
 .h3p-chip { position: absolute; bottom: 18px; inset-inline-start: 18px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px; background: var(--red); color: #fff; font: 700 .9rem var(--font-h); box-shadow: 0 12px 28px -10px rgba(227, 30, 37, .8); }
 .h3p-chip .ic { width: 18px; height: 18px; }
+.h3p-360 { position: absolute; inset-block-start: 18px; inset-inline-end: 18px; padding: 7px 13px; border-radius: 999px; background: rgba(15, 16, 17, .62); backdrop-filter: blur(8px); color: #fff; font: 700 .95rem var(--font-h); direction: ltr; }
+.h3p-rooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-block-start: 12px; }
+.h3p-rooms a { position: relative; display: block; border-radius: calc(var(--r) * .7); overflow: hidden; aspect-ratio: 8 / 5; background: #121214; color: #fff; }
+.h3p-rooms img { width: 100%; height: 100%; object-fit: cover; transition: transform .9s var(--ease); } .h3p-rooms a:hover img { transform: scale(1.05); }
+.h3p-rooms span { position: absolute; inset: auto 0 0; padding: 22px 12px 9px; font: 600 .88rem/1.35 var(--font-h); background: linear-gradient(transparent, rgba(10, 10, 11, .78)); }
+.h3p-note { margin: 4px 0 18px; font-size: .86rem; color: var(--muted); }
 .h3p-copy h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); margin: 14px 0 12px; }
 .h3p-copy .promo-points li { color: var(--text); }
+@media (max-width: 560px) { .h3p-rooms { gap: 8px; } .h3p-rooms span { font-size: .76rem; padding: 18px 8px 7px; } }
 @media (max-width: 920px) { .h3p-grid { grid-template-columns: 1fr; gap: 30px; } }
 
 /* ---------- buttons ---------- */
