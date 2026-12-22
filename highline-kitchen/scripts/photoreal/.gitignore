@@ -8,3 +8,5 @@ depth/
 *.glb
 *.png
 plan.json
+styles/
+stylesout/
