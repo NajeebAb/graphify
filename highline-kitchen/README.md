@@ -24,4 +24,4 @@ npm run dev   # http://localhost:8888  — لوحة التحكم /admin بكلم
 ## Google Ads
 
 - `scripts/google-ads.mjs` holds the Jeddah search campaign (keywords, ads, extras) and checks it against Google's limits. `node scripts/google-ads.mjs <folder>` writes the file for Google Ads Editor. Everything starts paused. The file has not been tried on a real account yet.
-- Result counting (order, WhatsApp, call) is off until `googleAds` in `public/js/config.js` has the account id and labels. After filling it in: tests, deploy, and a new Hostinger zip.
+- Result counting (order, WhatsApp, call) is on: `googleAds` in `public/js/config.js` has the account id and one label per result. An empty id turns it off. After changing it: tests, deploy, and a new Hostinger zip.
