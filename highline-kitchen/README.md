@@ -20,3 +20,8 @@ npm run dev   # http://localhost:8888  — لوحة التحكم /admin بكلم
 1. متغير بيئة `ADMIN_PASSWORD` (سري) = كلمة مرور لوحة التحكم.
 2. Forms → Enable form detection، ثم Forms → Notifications → Email: أضف إيميل الموظف.
 3. Publish directory: `public` — Functions: `netlify/functions` (موجودة في netlify.toml).
+
+## Google Ads
+
+- `scripts/google-ads.mjs` holds the Jeddah search campaign (keywords, ads, extras) and checks it against Google's limits. `node scripts/google-ads.mjs <folder>` writes the file for Google Ads Editor. Everything starts paused. The file has not been tried on a real account yet.
+- Result counting (order, WhatsApp, call) is off until `googleAds` in `public/js/config.js` has the account id and labels. After filling it in: tests, deploy, and a new Hostinger zip.

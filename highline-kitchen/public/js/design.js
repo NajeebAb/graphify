@@ -1,5 +1,5 @@
 // 3D design page: studio (options, lighting, camera), intro animation, order form.
-import { $, $$, waLink } from './common.js';
+import { $, $$, waLink, ads } from './common.js';
 import { CONFIG } from './config.js';
 import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, MATS, matOf, resolveDesign, describeDesign,
   TYPE_ORDER, summaryLines, projectTitle, describeOrderDesigns, DESIGN_KEYS, slimDesign, encodeProject, decodeProject, projectQuery, excludedIn } from './designs.js';
@@ -445,6 +445,7 @@ form.addEventListener('submit', async (e) => {
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.id) throw new Error(out.error || 'server');
+    ads.track('order', { id: out.id });
 
     // email notification copy via Netlify Forms (best effort, the order is already saved)
     const nf = new URLSearchParams({ 'form-name': 'order-notification', orderId: out.id, name: data.name, phone: data.phone, city: data.city,
