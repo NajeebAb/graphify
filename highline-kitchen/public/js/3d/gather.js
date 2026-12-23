@@ -46,6 +46,17 @@ export function gather(root, lookOf, { cell = 0.035, bounds = null, windows = []
   };
   root.traverseVisible((o) => { if (o.isMesh) add(o); });
 
+  // pieces of one material that lie flush against each other (a worktop around a sink, a stone front under its top) are one piece: no groove where they meet
+  const kin = new Map(); boxes.forEach((b) => { if (!b.flat) (kin.get(b.look) || kin.set(b.look, []).get(b.look)).push(b); });
+  for (const list of kin.values()) for (const b of list) for (const c of list) {
+    if (b === c || b.tag !== c.tag) continue;
+    for (let h = 0; h < 6; h++) {
+      const a = h >> 1, u = U[a], w = V[a], face = h & 1 ? b.b[a] : b.a[a], other = h & 1 ? c.a[a] : c.b[a]; if (Math.abs(face - other) > 0.0012) continue;
+      if (Math.min(b.b[u], c.b[u]) - Math.max(b.a[u], c.a[u]) < 0.008 || Math.min(b.b[w], c.b[w]) - Math.max(b.a[w], c.a[w]) < 0.008) continue;
+      if ([u, w].some((k) => Math.abs(b.a[k] - c.a[k]) < 0.0006 || Math.abs(b.b[k] - c.b[k]) < 0.0006)) b.joined = (b.joined || 0) | (1 << h);
+    }
+  }
+
   // ---- ray scene ----
   const nb = boxes.length, box = new Float32Array(nb * 6), faces = new Uint8Array(nb), cells = new Float32Array(nb), boxAlbedo = new Float32Array(nb * 3);
   boxes.forEach((b, i) => { box.set(b.a, i * 6); box.set(b.b, i * 6 + 3); faces[i] = b.faces; const big = Math.max(...b.b.map((x, k) => x - b.a[k])); cells[i] = b.look.cell || (big > 2.4 ? cell * 1.25 : cell); boxAlbedo.set(albedo(b.look), i * 3); });
@@ -105,7 +116,7 @@ export function gather(root, lookOf, { cell = 0.035, bounds = null, windows = []
     }
     // a box with a fine rounded edge: six faces pulled in, joined by strips whose shading turns the corner
     const e = l.bev === 0 ? 0 : Math.min(Math.max(b.r * 0.5, l.bev ?? 0.0008), min * 0.3), id = new Map(), at = (f, s, by = f) => { // corner s (0/1 per axis) as it lies on face f, lit like face `by`
-      const k = by * 64 + f * 8 + s[0] + s[1] * 2 + s[2] * 4; let v0 = id.get(k); if (v0 === undefined) id.set(k, (v0 = put(s.map((q, a) => (q ? b.b[a] - (a === f >> 1 ? 0 : e) : b.a[a] + (a === f >> 1 ? 0 : e))), axis(f), f, by))); return v0;
+      const k = by * 64 + f * 8 + s[0] + s[1] * 2 + s[2] * 4; let v0 = id.get(k); if (v0 === undefined) id.set(k, (v0 = put(s.map((q, a) => { const i = a === f >> 1 || (b.joined >> (a * 2 + q)) & 1 ? 0 : e; return q ? b.b[a] - i : b.a[a] + i; }), axis(f), f, by))); return v0;
     };
     const seen = [0, 1, 2, 3, 4, 5].map((f) => chartOf(f) >= 0), tri3 = (A, B, C, n) => { const p = g.pos, [ax, ay, az] = [p[A * 3], p[A * 3 + 1], p[A * 3 + 2]], q = [p[B * 3] - ax, p[B * 3 + 1] - ay, p[B * 3 + 2] - az], r = [p[C * 3] - ax, p[C * 3 + 1] - ay, p[C * 3 + 2] - az]; const s = (q[1] * r[2] - q[2] * r[1]) * n[0] + (q[2] * r[0] - q[0] * r[2]) * n[1] + (q[0] * r[1] - q[1] * r[0]) * n[2]; if (s >= 0) g.idx.push(A, B, C); else g.idx.push(A, C, B); };
     for (let f = 0; f < 6; f++) if (seen[f]) { const a = f >> 1, u = U[a], w = V[a], n = axis(f), P = (x, y) => { const s = [0, 0, 0]; s[a] = f & 1; s[u] = x; s[w] = y; return at(f, s); }; const q = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)]; tri3(q[0], q[1], q[2], n); tri3(q[0], q[2], q[3], n); }

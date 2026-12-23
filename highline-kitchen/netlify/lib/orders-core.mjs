@@ -1,7 +1,7 @@
 // Pure order logic shared by the functions. No I/O here.
 
 export const STATUSES = ['new', 'contacted', 'scheduled', 'measured', 'closed', 'cancelled'];
-export const LAYOUTS = ['straight', 'l', 'u', 'island'];
+export const LAYOUTS = ['straight', 'l', 'u', 'island', 'grand'];
 const ID_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_SNAPSHOT = 400_000;
 

@@ -37,7 +37,8 @@ const stand = (x, z, lookX, lookZ, lookY = 1.25) => ({ pos: [x, z], yaw: Math.at
 
 export function homePlan({ kitchen, wardrobe, tv }) {
   const { ZONE, D, WALL, PART } = HOME;
-  const k = layoutSpec(kitchen), t = tvSpec(tv), w = wardrobeSpec(wardrobe);
+  const k = layoutSpec(kitchen.layout === 'grand' ? { ...kitchen, layout: 'island', wa: 410, wb: 310 } : kitchen), // the grand plan is a room of its own: here its island version stands in
+    t = tvSpec(tv), w = wardrobeSpec(wardrobe);
   const px = 2 * ZONE; // centre line of the living | closet partition
   const cx0 = px + PART / 2, W = cx0 + ZONE;
   const zones = [

@@ -4,7 +4,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import { STYLES, CABINETS, TVSTYLES } from '../designs.js';
 import { looksFor } from './looks.js';
 
-const DOUBLE = new Set(['p.shade', 'p.rattan', 'p.leaf', 'p.leaf2', 'fm.sheer', 'fm.drape']);
+const DOUBLE = new Set(['p.shade', 'p.rattan', 'p.leaf', 'p.leaf2', 'p.leafDark', 'p.petal', 'fm.sheer', 'fm.drape']);
 
 export function createPalette(design) {
   const looks = looksFor(design), st = STYLES[design.style], made = new Map(), cab = CABINETS[design.cabinet];

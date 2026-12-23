@@ -3,14 +3,10 @@
 // The builders place the parts, real.js turns them into a lit room, this file runs the camera, the moods and the opening sequence.
 import * as THREE from '/vendor/three.module.min.js';
 import { OrbitControls } from '/vendor/addons/controls/OrbitControls.js';
-import { EffectComposer } from '/vendor/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from '/vendor/addons/postprocessing/RenderPass.js';
-import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
-import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { resolveDesign, STYLES } from './designs.js';
 import { createPalette } from './3d/palette.js';
 import { createReal } from './3d/real.js';
-import { createStill } from './3d/still.js';
+import { createScreen } from './3d/screen.js';
 import { loadModels } from './3d/models.js';
 import { buildRun, H } from './3d/builders.js';
 import { layoutSpec, wardrobeSpec, tvSpec } from './3d/layout.js';
@@ -18,6 +14,7 @@ import { buildWardrobeRun, buildWardrobeIsland, buildWardrobeCentre, buildMirror
 import { buildTvRun, buildLivingRoom } from './3d/tvunit.js';
 import { buildRoom, roomLight } from './3d/room.js';
 import { pendant, linearPendant, floorPlant } from './3d/decor.js';
+import { buildGrand, grandLight } from './3d/villa.js';
 
 export function webglAvailable() {
   try {
@@ -48,6 +45,7 @@ function withViews(spec) {
 export function modelsFor(design) {
   if (design.type === 'tv') return ['sofa', 'pachira'];
   if (design.type === 'wardrobe') return ['pachira'];
+  if (design.layout === 'grand') return ['plant'];
   const st = STYLES[design.style]; return ['espresso', 'fruit', 'stems', 'plant', 'pachira', st.stool === 'wood' ? 'stool-wood' : st.stool === 'classic' ? 'stool-classic' : 'stool', ...(st.pendant === 'rattan' ? ['rattan'] : [])];
 }
 /** Fetches what the first design needs while the page is still settling. */
@@ -56,6 +54,7 @@ export const preloadLighting = (design = { type: 'kitchen' }) => loadModels(mode
 /** Places every part of a design. Returns the group and what the light calculation has to know about the room. */
 export function assemble(design, P) {
   const isWardrobe = design.type === 'wardrobe', isTv = design.type === 'tv', plan = withViews(isWardrobe ? wardrobeSpec(design) : isTv ? tvSpec(design) : layoutSpec(design)), g = new THREE.Group();
+  if (plan.grand) { const { shell, parts } = buildGrand(P, plan.grand); g.add(shell); for (const p of parts) { p.userData.run = true; g.add(p); } return { g, plan, room: { ...grandLight(plan.grand), metered: true } }; }
   g.add(buildRoom(P, { windowX: plan.windowX, artZ: 'artZ' in plan ? plan.artZ : 4.1, lamp: !!(plan.pendants || plan.centre) }));
   for (const run of plan.runs) {
     const { group } = isWardrobe ? buildWardrobeRun(run, P, design) : isTv ? buildTvRun(run, P, design, plan.tv) : buildRun(run, P);
@@ -75,18 +74,19 @@ export function assemble(design, P) {
 }
 
 // Behind the room (seen only when the camera steps outside it), and the soft glow around lamps.
-const MOODS = { day: { bg: '#e9e4dc', bloom: [0.035, 0.45, 3] }, evening: { bg: '#1b1917', bloom: [0.05, 0.5, 2.4] } };
+const MOODS = { day: { bg: '#e9e4dc', glow: [0.03, 3] }, evening: { bg: '#1b1917', glow: [0.045, 2.4] } };
 const STATES = { day: { eve: 0, lamps: 1 }, evening: { eve: 1, lamps: 1 }, dark: { eve: 1, lamps: 0 } };
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = { inOut: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2), out: (k) => 1 - Math.pow(1 - k, 3),
   back: (k) => { const c = 1.5; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); } };
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** Lets the page draw itself (the button just pressed, for one) before the next piece of work. */
+const breath = () => new Promise((r) => { const go = () => setTimeout(r, 0); if (document.hidden) go(); else { requestAnimationFrame(go); setTimeout(r, 80); } });
+
 export function createKitchenViewer(canvas, { sway = false, interactive = true, quality = defaultQuality(), mood: startMood = 'day', intro = false, onFrame, onIntroEnd } = {}) {
   const high = quality === 'high';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.25 : 2); // AO/bloom cost scales with pixels
-  renderer.setPixelRatio(pixelRatio);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -106,24 +106,9 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   let light = { ...(STATES[startMood] || STATES.day) }, lightTween = null, lightQueue = [];
   const cDay = new THREE.Color(MOODS.day.bg), cEve = new THREE.Color(MOODS.evening.bg);
 
-  // soft glow around bright lamps, on capable devices
-  let composer = null;
-  function setupComposer() {
-    if (!high || !renderer.capabilities.isWebGL2) return;
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-    composer = new EffectComposer(renderer, rt);
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 1);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-  }
-  let bloom = null;
-  setupComposer();
-  function dropComposer() { if (composer) { composer.dispose(); composer = null; bloom = null; pixelRatio = 1; renderer.setPixelRatio(1); resize(); } }
-
   let palette = null, spec = null, current = null, dirty = true, assemblyEnd = 0;
   const invalidate = () => { dirty = true; };
-  const real = createReal({ renderer, scene, high, onChange: invalidate });
+  const real = createReal({ renderer, scene, high, onChange: () => screen.refresh() }), screen = createScreen({ renderer, scene, camera, high, prepare: (cam, lite) => real.prepare(cam, !lite) });
   controls.addEventListener('change', invalidate);
 
   let buildDone = Promise.resolve();
@@ -141,10 +126,10 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     assemblyEnd = Math.max(0, ...[...out.values()].map(([d]) => d)) + 0.65; return (m) => out.get(m) || null;
   }
   async function build(design, reframe, quiet) {
-    const token = ++buildToken; await loadModels(modelsFor(design)); if (token !== buildToken) return;
-    const P = createPalette(design), { g, plan, room } = assemble(design, P), dropOf = dropPlan(g);
-    if (!(await real.mount(g, { room, dropOf, target: composer?.readBuffer, camera })) || token !== buildToken) return;
-    palette?.dispose(); palette = P; spec = plan; applyMood();
+    const token = ++buildToken; await Promise.all([loadModels(modelsFor(design)), breath()]); if (token !== buildToken) return;
+    const P = createPalette(design), { g, plan, room } = assemble(design, P), dropOf = dropPlan(g); await breath(); if (token !== buildToken) return P.dispose();
+    if (!(await real.mount(g, { room, dropOf, target: screen.target, camera })) || token !== buildToken) return;
+    await screen.warm(); if (token !== buildToken) return; palette?.dispose(); palette = P; spec = plan; applyMood(); [controls.minAzimuthAngle, controls.maxAzimuthAngle] = plan.turn || [0.05, 1.52];
     if (reframe) setView('overview', false);
     const key = design.type === 'wardrobe' ? 'w-' + design.wlayout : design.type === 'tv' ? 'tv-' + design.display + '-' + design.niche : design.layout, relayout = !quiet && reframe && !introPending && previousLayout && previousLayout !== key; previousLayout = key;
     if (introPending) { introPending = false; startIntro(); } else if (relayout && !reducedMotion()) startAssembly(1.8);
@@ -155,8 +140,8 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   const ready = new Promise((r) => (markReady = r));
 
   function applyMood() {
-    const D = MOODS.day.bloom, E = MOODS.evening.bloom, e = light.eve;
-    scene.background.lerpColors(cDay, cEve, e); if (bloom) [bloom.strength, bloom.radius, bloom.threshold] = D.map((d, i) => mix(d, E[i], e));
+    const D = MOODS.day.glow, E = MOODS.evening.glow, e = light.eve;
+    scene.background.lerpColors(cDay, cEve, e); [screen.glow.strength, screen.glow.threshold] = D.map((d, i) => mix(d, E[i], e));
     real.setLight(light); invalidate();
   }
   function fadeLight(to, dur = 1100) { lightTween = { from: { ...light }, to: { ...to }, start: performance.now(), dur }; }
@@ -174,7 +159,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     introRunning = true;
     light = { ...STATES.dark }; applyMood();
     startAssembly(1);
-    const v = spec.views.overview, T = new THREE.Vector3(...v.t), off = new THREE.Vector3(...v.c).sub(T);
+    const v = viewOf('overview'), T = new THREE.Vector3(...v.t), off = new THREE.Vector3(...v.c).sub(T);
     const r = Math.hypot(off.x, off.z) * 1.45, a = Math.atan2(off.x, off.z) + 0.5;
     const from = new THREE.Vector3(T.x + Math.sin(a) * r, T.y + off.y + 1.3, T.z + Math.cos(a) * r);
     camera.position.copy(from); camera.lookAt(T);
@@ -191,10 +176,18 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
 
   // ---------- camera ----------
   let tween = null, swaying = sway, viewName = 'overview';
+  /** The place a view is seen from: a tall phone screen has its own for wide rooms. */
+  const viewOf = (name) => (name === 'overview' && camera.aspect < 0.9 && spec?.views.narrow) || spec?.views[name];
+  /** In a closed room the camera stays between the walls: it is drawn towards what it looks at. Above the ceiling it is free. */
+  function keepInside() {
+    if (!spec?.inside) return; const [W, D, C] = spec.inside, p = camera.position, t = controls.target, free = Math.max(0, p.y - C + 0.25) * 4; let k = 1;
+    for (const [a, lo, hi] of [['x', 0.75 - free, W - 0.75 + free], ['z', 0.3 - free, D - 0.12 + free]]) { const d = p[a] - t[a]; if (p[a] > hi) k = Math.min(k, (hi - t[a]) / d); else if (p[a] < lo) k = Math.min(k, (lo - t[a]) / d); }
+    if (k < 1) p.lerpVectors(t, p.clone(), Math.max(0.1, k));
+  }
   let swayFrom = performance.now(); // the sway starts from wherever the camera is, so it never jumps
   controls.addEventListener('start', () => { endIntro(); swaying = false; tween = null; });
   function setView(name, animate = true) {
-    const v = spec?.views[name]; if (!v) return;
+    const v = viewOf(name); if (!v) return;
     viewName = name;
     const toT = new THREE.Vector3(...v.t), toC = new THREE.Vector3(...v.c);
     if (!animate) { controls.target.copy(toT); camera.position.copy(toC); controls.update(); swayFrom = performance.now(); invalidate(); return; }
@@ -204,8 +197,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
 
   function resize() {
     const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
-    renderer.setSize(w, h, false);
-    composer?.setPixelRatio(pixelRatio); composer?.setSize(w, h);
+    screen.resize(w, h);
     camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 62 : w / h < 1.2 ? 52 : 45;
     camera.updateProjectionMatrix(); invalidate();
@@ -217,14 +209,10 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   canvas.addEventListener('webglcontextrestored', () => { running = true; real.capture(2); renderer.shadowMap.needsUpdate = true; invalidate(); }, false);
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) invalidate(); }); io.observe(canvas);
 
-  const draw = () => { real.prepare(camera); if (composer) composer.render(); else renderer.render(scene, camera); }, still = createStill({ renderer, camera, draw });
-  function render() { draw(); still.moved(); }
-
-  // adaptive quality: if continuous rendering is slow, drop ambient occlusion
-  let last = 0, slow = 0, samples = 0, lastSway = 0;
+  let lastSway = 0;
   function loop(now) {
     frameReq = requestAnimationFrame(loop);
-    if (!visible || !running || !spec) { last = 0; return; }
+    if (running && !real.photographed && screen.waiting(now) < 2) { real.work(dirty ? 1 : 2); screen.mark(); } if (!visible || !running || !spec) return;
     if (assembly) { stepAssembly(now); dirty = true; }
     if (lightQueue.length && now >= lightQueue[0].at) { const q = lightQueue.shift(); fadeLight(q.to, q.dur); }
     if (lightTween) {
@@ -240,25 +228,20 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     } else if (swaying && spec) {
       if (now - lastSway < 32) return; // the slow hero sway looks the same at 30 fps, for half the GPU work
       lastSway = now;
-      const t = (now - swayFrom) / 1000, v = spec.views.overview;
+      const t = (now - swayFrom) / 1000, v = viewOf('overview');
       const T = new THREE.Vector3(...v.t), off = new THREE.Vector3(...v.c).sub(T);
       const r = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z) + Math.sin(t * 0.22) * 0.28;
       camera.position.set(T.x + Math.sin(a0) * r, T.y + off.y, T.z + Math.cos(a0) * r); camera.lookAt(T); controls.target.copy(T);
       dirty = true;
-    } else controls.update();
-    if (!dirty) { last = 0; still.step(); return; }
-    render(); dirty = false; onFrame?.();
+    } else { controls.update(); keepInside(); }
+    if (!dirty) { screen.rest(now); return; }
+    if (!screen.frame(now, !swaying)) return; dirty = false; onFrame?.();
     if (rebaseAt) { // shift every animation clock by the time the first frame took
       const d = performance.now() - rebaseAt; rebaseAt = 0;
       if (assembly) assembly.start += d;
       if (tween) tween.start += d;
       for (const q of lightQueue) q.at += d;
     }
-    if (composer && last) {
-      samples++; if (now - last > 50) slow++;
-      if (samples >= 24) { if (slow > 14) dropComposer(); samples = 0; slow = 0; }
-    }
-    last = now;
   }
 
   const api = {
@@ -295,9 +278,11 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     },
     setView,
     resetView() { setView('overview'); },
+    /** Puts the camera at c, looking at t (for pictures). */
+    look(t, c, fov = 0) { endIntro(); finishAssembly(); tween = null; swaying = false; controls.target.set(...t); camera.position.set(...c); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.lookAt(controls.target); invalidate(); },
     snapshot(w = 640, h = 400) {
       endIntro(); finishAssembly();
-      render(); still.finish(8);
+      screen.finish(10);
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const g = c.getContext('2d');
       const sw = canvas.width, sh = canvas.height, ratio = Math.max(w / sw, h / sh);
@@ -307,11 +292,11 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     pause() { running = false; }, resume() { running = true; invalidate(); },
     resize,
     /** For tests: how far the light has got, and how big the scene is. */
-    get stats() { return { pass: real.pass, bright: +real.brightness.toFixed(4), exposure: +renderer.toneMappingExposure.toFixed(2), ...real.counts, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
-    get quality() { return composer ? 'high' : 'standard'; },
+    get stats() { return { pass: real.pass, bright: +real.brightness.toFixed(4), exposure: +renderer.toneMappingExposure.toFixed(2), ...real.counts, ratio: screen.ratio, sharp: +screen.sharp.toFixed(2), done: screen.done, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    get quality() { return high ? 'high' : 'standard'; },
     dispose() {
       cancelAnimationFrame(frameReq); ro.disconnect(); io.disconnect(); controls.dispose();
-      palette?.dispose(); composer?.dispose(); still.dispose(); real.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      palette?.dispose(); screen.dispose(); real.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
   resize();

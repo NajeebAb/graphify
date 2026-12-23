@@ -87,6 +87,7 @@ test('validateOrder ignores unknown design values and honeypot', () => {
   const r = validateOrder({ ...good, design: { style: '<script>', layout: 'zzz' } });
   assert.equal(r.ok, true);
   assert.equal(r.order.design.style, '');
+  assert.equal(validateOrder({ ...good, design: { style: 'villa', layout: 'grand' } }).order.design.layout, 'grand');
   assert.equal(validateOrder({ ...good, website: 'spam' }).ok, false);
 });
 

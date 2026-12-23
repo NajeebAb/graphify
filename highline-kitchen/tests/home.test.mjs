@@ -11,7 +11,7 @@ const T = (o = {}) => resolveDesign({ type: 'tv', ...o });
 const runLen = (r) => (r.modules ? sumW(r.modules) : r.units ? sumW(r.units) : sumW(r.parts));
 
 // every combination the designer allows at its extremes
-const KITCHENS = ['straight', 'l', 'u', 'island'].flatMap((layout) => [K({ layout, wa: 240, wb: 190 }), K({ layout, wa: 540, wb: 480 })]);
+const KITCHENS = ['straight', 'l', 'u', 'island', 'grand'].flatMap((layout) => [K({ layout, wa: 240, wb: 190 }), K({ layout, wa: 540, wb: 480 })]);
 const WARDROBES = ['wall', 'l'].flatMap((wlayout) => [W({ wlayout, ww: 180, wd: 180 }), W({ wlayout, ww: 520, wd: 460, island: 'yes' })]);
 const TVS = [T({ tw: 240 }), T({ tw: 520, display: 'both', niche: 'yes' })];
 

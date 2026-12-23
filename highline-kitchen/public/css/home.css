@@ -55,7 +55,7 @@
 .chip-a { top: 30px; right: -18px; }
 .chip-b { bottom: 40px; left: -20px; animation-delay: -2.5s; }
 @keyframes floaty { 50% { transform: translateY(-10px); } }
-.style-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 22px; }
+.style-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 22px; }
 .promo-note { margin-top: 12px; font-size: .84rem; color: rgba(255, 255, 255, .6); }
 .style-strip a { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 1; border: 1px solid rgba(255, 255, 255, .12); transition: transform .3s var(--ease), border-color .3s; }
 .style-strip a:hover { transform: translateY(-4px); border-color: var(--red); }
@@ -215,6 +215,7 @@
   .svc-grid { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr; }
   .style-strip { grid-template-columns: repeat(3, 1fr); }
+  .style-strip a:first-child { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
   .chip-a { right: 6px; top: 16px; } .chip-b { left: 6px; bottom: 20px; }
   .about-visual { padding-inline-start: 24px; padding-bottom: 50px; }
   .exp-badge { inset-inline-end: -6px; padding: 12px 16px; } .exp-badge b { font-size: 1.9rem; }

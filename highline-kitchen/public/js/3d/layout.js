@@ -9,8 +9,11 @@ export const SIZE = {
   wa: { min: 240, max: 540, def: 410, defStraight: 500 }, // main wall (window + sink)
   wb: { min: 190, max: 480, def: 310 },                   // side wall (L / U / island)
 };
+/** The big plan (kitchen on three walls, island and table) needs a big room. */
+export const GRAND = { wa: { min: 440, max: 540, def: 530 }, wb: { min: 340, max: 480, def: 430 } };
+export const sizeLimits = (k, layout) => (layout === 'grand' ? GRAND : SIZE)[k];
 export const clampSize = (v, k, layout) => {
-  const s = SIZE[k], n = Math.round(Number(v));
+  const s = sizeLimits(k, layout), n = Math.round(Number(v));
   if (!Number.isFinite(n) || n <= 0) return k === 'wa' && layout === 'straight' ? s.defStraight : s.def;
   return Math.min(s.max, Math.max(s.min, n));
 };
@@ -48,10 +51,19 @@ const PEN = [['base', 0.6], ['drawers', 0.6], ['base', 0.6], ['base', 0.6]];
 /** Centre x of the sink in a run that starts at x0. */
 const sinkCentre = (mods, x0 = 0) => { let x = x0; for (const [t, w] of mods) { if (t === 'sink') return x + w / 2; x += w; } return x0 + 1.65; };
 
+/** The grand plan: everything that depends on the customer's sizes. a, b: back wall and side walls in metres. Its room is built by villa.js. */
+export function grandPlan(a, b) {
+  const mid = a / 2, z0 = 1.7, block = 0.92, table = Math.min(2.4, Math.max(1.8, b * 0.55)), wide = Math.min(1.28, a - 3.3), end = z0 + block + table;
+  return { grand: { W: a, B: b, C: 3, Z: 7.2, mid, col: 0.94, island: { x: mid + 0.04, z0, z1: z0 + block, end, wide }, win: { z0: 1.32, z1: Math.min(2.98, b - 0.3), y0: 1.14, y1: 2.06 }, open: [[0.55, a * 0.43], [a * 0.57, a - 0.55]] },
+    runs: [], windowX: null, plant: null, turn: [-0.95, 0.95], inside: [a, 7.2, 3],
+    views: { overview: { t: [mid + 0.35, 1.02, 1.75], c: [mid - 1.5, 1.66, 6.5] }, narrow: { t: [mid + 0.1, 1.15, 1.6], c: [mid - 0.55, 1.62, 6.95] } } };
+}
+
 /** Runs, window, decor and camera for a design ({ layout, wa, wb } with sizes in cm). */
 export function layoutSpec(design) {
   const layout = design.layout;
   const a = clampSize(design.wa, 'wa', layout) / 100, b = clampSize(design.wb, 'wb', layout) / 100;
+  if (layout === 'grand') return grandPlan(a, b);
   if (layout === 'straight') {
     const mods = fitRun(BACK_STRAIGHT, Math.min(a, 5.2) - 0.4, ['base', 'dish', 'drawers']);
     const L = sumW(mods), shift = (L - 4.6) / 2;

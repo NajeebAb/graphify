@@ -5,14 +5,10 @@
 //           and on phones, optionally, turn the phone to look around.
 import * as THREE from '/vendor/three.module.min.js';
 import { OrbitControls } from '/vendor/addons/controls/OrbitControls.js';
-import { EffectComposer } from '/vendor/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from '/vendor/addons/postprocessing/RenderPass.js';
-import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
-import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { defaultQuality, modelsFor } from './kitchen3d.js';
 import { createPalette } from './3d/palette.js';
 import { createReal } from './3d/real.js';
-import { createStill } from './3d/still.js';
+import { createScreen } from './3d/screen.js';
 import { loadModels } from './3d/models.js';
 import { homePlan, HOME } from './3d/homeplan.js';
 import { buildApartment } from './3d/apartment.js';
@@ -20,7 +16,7 @@ import { makeGrid, blockRect, inflate, nearestFree, findPath, moveWithCollision,
 import { track, chaikin, polyPath, glideProfile, damp, dampAngle, smoothstep } from './3d/camrig.js';
 
 // Behind the model, and the soft glow around lamps.
-const MOODS = { day: { bloom: [0.035, 0.45, 3], bgTop: '#f6f3ee', bgBottom: '#ded7cc' }, evening: { bloom: [0.05, 0.5, 2.4], bgTop: '#2b2d33', bgBottom: '#141416' } };
+const MOODS = { day: { glow: [0.03, 3], bgTop: '#f6f3ee', bgBottom: '#ded7cc' }, evening: { glow: [0.045, 2.4], bgTop: '#2b2d33', bgBottom: '#141416' } };
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
@@ -30,9 +26,7 @@ const DOLL_FOV = 38;
 
 export function createHomeViewer(canvas, { quality = defaultQuality(), mood: startMood = 'day', intro = true, onLabels, onWalk, onMode, onReady } = {}) {
   const high = quality === 'high';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.25 : 1.75);
-  renderer.setPixelRatio(pixelRatio);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -54,20 +48,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   controls.minAzimuthAngle = -1.45; controls.maxAzimuthAngle = 1.45; // always from the front half: the back wall never hides a room
   controls.screenSpacePanning = false;
 
-  let composer = null, bloom = null;
-  if (high && renderer.capabilities.isWebGL2) {
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-    composer = new EffectComposer(renderer, rt);
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.35, 1.6); composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-  }
-  const dropComposer = () => { if (composer) { composer.dispose(); composer = null; bloom = null; pixelRatio = 1; renderer.setPixelRatio(1); scene.backgroundIntensity = 1; resize(); } };
-
   // ---- state ----
   let plan = null, apt = null, palettes = null, grid = null, rawGrid = null, dirty = true, buildToken = 0;
   const invalidate = () => { dirty = true; };
-  const real = createReal({ renderer, scene, high, onChange: invalidate });
+  const real = createReal({ renderer, scene, high, onChange: () => screen.refresh() }), screen = createScreen({ renderer, scene, camera, high, prepare: (cam, lite) => real.prepare(cam, inside && !lite) });
   controls.addEventListener('change', () => { clampTarget(); invalidate(); });
   let light = { eve: startMood === 'evening' ? 1 : 0 }, lightTween = null;
   let mode = 'doll', move = null, film = null, swaying = true, swayFrom = performance.now(), dollHome = null;
@@ -77,11 +61,11 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
 
   function applyMood() {
     const D = MOODS.day, E = MOODS.evening, e = light.eve;
-    if (bloom) { bloom.strength = mix(D.bloom[0], E.bloom[0], e); bloom.radius = mix(D.bloom[1], E.bloom[1], e); bloom.threshold = mix(D.bloom[2], E.bloom[2], e); }
+    screen.glow.strength = mix(D.glow[0], E.glow[0], e); screen.glow.threshold = mix(D.glow[1], E.glow[1], e);
     const g = bgCanvas.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
     const c = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), e).getHexString();
     grad.addColorStop(0, c(D.bgTop, E.bgTop)); grad.addColorStop(1, c(D.bgBottom, E.bgBottom));
-    g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true; scene.backgroundIntensity = composer ? mix(3.1, 1.5, e) : 1; // the film-like tone curve would grey it
+    g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true; scene.backgroundIntensity = screen.hdr ? 2 : 1; // the film curve would darken it
     real.setLight({ eve: e, lamps: 1 });
     invalidate();
   }
@@ -91,8 +75,8 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   async function build(designs) {
     const token = ++buildToken, list = [designs.kitchen, designs.tv, designs.wardrobe]; await loadModels([...list.flatMap(modelsFor), 'chair', 'stems', 'fruit']); if (token !== buildToken) return;
     const next = homePlan(designs), P = { kitchen: createPalette(designs.kitchen), living: createPalette(designs.tv), closet: createPalette(designs.wardrobe) }, a = buildApartment(next, P), { room, tagOf, spaceOf } = a;
-    if (!(await real.mount(a.group, { room, tagOf, spaceOf, cell: high ? 0.05 : 0.085, passes: high ? 12 : 7, wait: 15000, target: composer?.readBuffer, camera })) || token !== buildToken) return;
-    if (palettes) Object.values(palettes).forEach((p) => p.dispose()); plan = next; palettes = P; apt = a;
+    if (!(await real.mount(a.group, { room, tagOf, spaceOf, cell: high ? 0.05 : 0.085, passes: high ? 12 : 7, wait: 15000, target: screen.target, camera })) || token !== buildToken) return;
+    await screen.warm(); if (token !== buildToken) return; if (palettes) Object.values(palettes).forEach((p) => p.dispose()); plan = next; palettes = P; apt = a;
     const { W, D } = plan.size; shade.position.set(W / 2, -0.31, D / 2); shade.scale.set(W + 3.4, D + 3.4, 1);
     buildNav(); applyMood(); setVisibility(mode);
     if (!dollHome) { dollHome = fitDoll(); setDollCamera(dollHome); if (intro && !reducedMotion()) startIntro(); }
@@ -372,7 +356,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     setDetails(k.p[1] < 2.7 || inNow); setInside(inNow); mode = inNow ? 'walk' : 'doll';
     camera.position.set(...k.p); camera.lookAt(k.l[0], k.l[1], k.l[2]); camera.fov = k.f; camera.updateProjectionMatrix();
     if (!inNow) updateCutaway(true);
-    controls.enabled = false; swaying = false; camera.updateMatrixWorld(); eye(99); render(); return { p: k.p, inside: inNow };
+    controls.enabled = false; swaying = false; camera.updateMatrixWorld(); eye(99); screen.finish(1); return { p: k.p, inside: inNow };
   }
   /** For tests: film samples that would pass through something at head height, 1.25-2.1 m (door heads at 2.15 pass over). Should be none. */
   function filmClearance() {
@@ -478,7 +462,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   // ---- render loop ----
   function resize() {
     const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
-    renderer.setSize(w, h, false); composer?.setPixelRatio(pixelRatio); composer?.setSize(w, h);
+    screen.resize(w, h);
     camera.aspect = w / h;
     if (mode === 'walk' && !move) camera.fov = walkFov();
     camera.updateProjectionMatrix();
@@ -486,17 +470,15 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     invalidate();
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas);
-  let running = true, frameReq = 0, last = 0, slow = 0, samples = 0, prev = performance.now();
+  let running = true, frameReq = 0, prev = performance.now();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); running = false; }, false);
   canvas.addEventListener('webglcontextrestored', () => { running = true; real.capture(2); renderer.shadowMap.needsUpdate = true; invalidate(); }, false);
   // inside, the picture brightens a little in the darker corners, as a photographer or the eye would
   let lookUntil = 0; const SEE = 0.8, eye = (dt) => real.adapt(camera, plan && camera.position.x > plan.zones[2].x0 ? 1 : 0, inside ? SEE : 0, dt);
-  const draw = () => { real.prepare(camera, inside); if (composer) composer.render(); else renderer.render(scene, camera); }, still = createStill({ renderer, camera, draw });
-  function render() { draw(); still.moved(); }
   function loop(now) {
     frameReq = requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now; // slow devices still walk at real speed (walls are far thicker than one step)
-    if (!running || !plan) return;
+    if (running && !real.photographed && screen.waiting(now) < 2) { real.work(dirty ? 1 : 2); screen.mark(); } if (!running || !plan) return;
     if (lightTween) { const k = Math.min(1, (now - lightTween.start) / lightTween.dur); light = { eve: mix(lightTween.from, lightTween.to, ease(k)) }; applyMood(); if (k === 1) lightTween = null; }
     if (move) { stepMove(now); dirty = true; }
     else if (mode === 'walk') { if (stepWalk(dt, now)) dirty = true; }
@@ -512,10 +494,8 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     }
     if (dirty) lookUntil = now + 2500;
     if (now < lookUntil && eye(dt)) dirty = true;
-    if (!dirty) { last = 0; still.step(); return; }
-    render(); dirty = false; emitLabels();
-    if (composer && last) { samples++; if (now - last > 55) slow++; if (samples >= 30) { if (slow > 18) dropComposer(); samples = 0; slow = 0; } }
-    last = now;
+    if (!dirty) { screen.rest(now); return; }
+    if (!screen.frame(now)) return; dirty = false; emitLabels();
   }
 
   const api = {
@@ -549,7 +529,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     get position() { return { x: walk.x, z: walk.z, yaw: walk.yaw, walking: !!walk.glide }; },
     /** Screen position (CSS px, from the canvas' top left) of a world point; null when behind the camera. */
     project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight }; },
-    snapshot() { render(); still.finish(8); return canvas.toDataURL('image/jpeg', 0.92); },
+    snapshot() { screen.finish(10); return canvas.toDataURL('image/jpeg', 0.92); },
     /** Resolves once the light has been worked out (or after 20 s). */
     async settled() { await ready; const t = performance.now(); while (!real.settled && performance.now() - t < 20000) await new Promise((r) => setTimeout(r, 80)); },
     /** For tests: how far the light has got, and how big the scene is. */
@@ -559,7 +539,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     dispose() {
       cancelAnimationFrame(frameReq); ro.disconnect(); controls.dispose(); setGyro(false);
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur);
-      if (palettes) Object.values(palettes).forEach((p) => p.dispose()); composer?.dispose(); still.dispose(); real.dispose(); renderer.dispose();
+      if (palettes) Object.values(palettes).forEach((p) => p.dispose()); screen.dispose(); real.dispose(); renderer.dispose();
     },
   };
   resize();
