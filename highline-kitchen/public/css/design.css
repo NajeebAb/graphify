@@ -147,6 +147,7 @@
   .form { padding: 24px 18px; }
 }
 .design-page .wa-float { left: auto; right: 24px; }
+.design-page .call-float { left: auto; right: 28px; }
 
 /* wall-length sliders */
 .sizes .size { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; font-size: .9rem; margin-top: 6px; }
