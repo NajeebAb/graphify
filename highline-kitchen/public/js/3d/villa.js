@@ -108,7 +108,7 @@ function backRun(P, { W, mid, col }) {
   for (const x of [cr + 0.004]) box(g, 0.008, C - SHELF + 0.04, 0.02, P.track, x, (C + SHELF - 0.04) / 2, 0.01, NOSHADE);
   // hood: steel chimney on a wide black visor
   const yb = 1.62; rbox(g, 0.3, C - yb - 0.02, 0.27, P.brushed, mid, (C + yb) / 2 - 0.004, 0.135 + 0.016, {}, 0.003); rbox(g, 0.94, 0.055, 0.5, P.visor, mid, yb, 0.266, {}, 0.004); box(g, 0.86, 0.004, 0.42, P.darkSteel, mid, yb - 0.029, 0.26, NOSHADE);
-  for (const s of [-1, 1]) mesh(g, circleGeo(0.03, 18), P.hoodSpot, mid + s * 0.27, yb - 0.0315, 0.32, { shadow: false, receive: false, rot: [Math.PI / 2, 0, 0] }); box(g, 0.016, 0.004, 0.001, P.display, mid, yb + 0.004, 0.5165, NOSHADE);
+  box(g, 0.76, 0.004, 0.022, P.hoodSpot, mid, yb - 0.0315, 0.13, { shadow: false, receive: false }); // a blue strip washing down the stone box(g, 0.016, 0.004, 0.001, P.display, mid, yb + 0.004, 0.5165, NOSHADE);
   // timber wall units, two tiers up to the ceiling
   const n = Math.max(2, Math.round((cl - 0.1) / 0.44)), w = cl / n, hi = C - 0.012, D = WALL_DEPTH; box(g, cl, hi - UP0, D - 0.004, P.upper, cl / 2, (UP0 + hi) / 2, (D - 0.004) / 2); box(g, cl - 0.004, hi - UP0 - 0.004, 0.004, P.gap, cl / 2, (UP0 + hi) / 2, D - 0.002);
   for (let i = 0; i < n; i++) { const x = cl - w * (i + 0.5), k = n - i === 1 && n % 2 ? 'none' : i % 2 ? 'wallL' : 'wallR'; front(g, P, w, SPLIT - UP0, x, (SPLIT + UP0) / 2, D, 'none', P.upper); front(g, P, w, hi - SPLIT, x, (hi + SPLIT) / 2, D, k === 'none' ? k : k === 'wallL' ? 'wallR' : 'wallL', P.upper); }
@@ -166,7 +166,8 @@ function nicheThing(g, P, x, y, z, i, h) {
 }
 
 // ---------- the island that becomes a table ----------
-function island(P, { island: I }) {
+function island(palette, { island: I }) {
+  const P = Object.create(palette, { upper: { value: palette.islandOak } }); // the island is a more golden oak than the wall units
   const g = new THREE.Group(), { x, z0, z1, end, wide } = I, w = wide - 0.02, d = z1 - z0 - 0.03, zc = (z0 + z1) / 2, M = P.counterMat(1, 1), Th = 0.045, low = 0.78, B2 = TOP + 0.01;
   // raised block: drawers towards the tall wall, doors towards the sink, its top with two glass-covered basins
   const block = (rot, px, pz, len, rows, depth) => { const s = new THREE.Group(); s.position.set(px, 0, pz); s.rotation.y = rot; g.add(s); unit(s, P, 0, len, rows, { d: depth, y1: B2 - T, body: P.upper, face: P.upper, plinth: null }); return s; };

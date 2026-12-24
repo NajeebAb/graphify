@@ -1,6 +1,6 @@
 # Surfaces of the finished kitchen that the "villa" style copies, for the live 3D: python web-villa.py
 #   st-villa-front  the front slab of the real island (projects/kitchen-8), straightened, light evened out   ·   st-villa  a large seamless slab of the same stone
-#   floor-beige     beige porcelain, 120 x 60 cm, with its fine streaks   ·   panel-v  grooved wall boards   (needs numpy, pillow, scipy)
+#   floor-beige     beige porcelain, 120 x 60 cm, with its fine streaks   ·   panel-v  grooved wall boards   ·   wd-gold  the oak of the island   (needs numpy, pillow, scipy)
 import os, sys, numpy as np
 from PIL import Image, ImageFilter
 from scipy.spatial import cKDTree
@@ -74,3 +74,8 @@ h = np.clip(.8 + g - .55 * joint, 0, 1); save('floor-beige-h', np.repeat(np.asar
 n = 256; t = (np.arange(n) + .5) / n; d = np.minimum(t, 1 - t) * 115; v = np.clip(1 - d / 4.2, 0, 1)   # a groove 8 mm wide between two boards
 c = 1 - .42 * v ** 1.4 - .05 * np.clip(1 - d / 10, 0, 1); grain = streaks(n, n, 40, 3, 9) * .004
 save('panel-v', np.repeat((c[None] + grain)[..., None], 3, 2), 92); save('panel-v-h', np.repeat(np.repeat((1 - v)[None], n, 0)[..., None], 3, 2), 92)
+
+# the island's oak: the wall units' oak (wd-oak.webp), more golden and a little lighter
+oak = np.asarray(Image.open(os.path.join(OUT, 'wd-oak.webp')).convert('RGB')).astype(np.float32) / 255
+lin = np.clip(oak ** 2.2 * np.array([1.42, 1.16, .62], np.float32), 0, 1)
+Image.fromarray((lin ** (1 / 2.2) * 255).round().astype(np.uint8)).save(os.path.join(OUT, 'wd-gold.webp'), quality=82, method=6)

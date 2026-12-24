@@ -54,7 +54,7 @@ export const preloadLighting = (design = { type: 'kitchen' }) => loadModels(mode
 /** Places every part of a design. Returns the group and what the light calculation has to know about the room. */
 export function assemble(design, P) {
   const isWardrobe = design.type === 'wardrobe', isTv = design.type === 'tv', plan = withViews(isWardrobe ? wardrobeSpec(design) : isTv ? tvSpec(design) : layoutSpec(design)), g = new THREE.Group();
-  if (plan.grand) { const { shell, parts } = buildGrand(P, plan.grand); g.add(shell); for (const p of parts) { p.userData.run = true; g.add(p); } return { g, plan, room: { ...grandLight(plan.grand), metered: true } }; }
+  if (plan.grand) { const { shell, parts } = buildGrand(P, plan.grand); g.add(shell); for (const p of parts) { p.userData.run = true; g.add(p); } return { g, plan, room: { ...grandLight(plan.grand), metered: true, exposure: 0.8 } }; }
   g.add(buildRoom(P, { windowX: plan.windowX, artZ: 'artZ' in plan ? plan.artZ : 4.1, lamp: !!(plan.pendants || plan.centre) }));
   for (const run of plan.runs) {
     const { group } = isWardrobe ? buildWardrobeRun(run, P, design) : isTv ? buildTvRun(run, P, design, plan.tv) : buildRun(run, P);

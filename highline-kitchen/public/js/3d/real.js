@@ -11,7 +11,7 @@ import { linear } from './looks.js';
 // It takes the place of three.js's AgX curve, so that everything that develops a picture (screen.js) uses it.
 {
   const key = 'tonemapping_pars_fragment', src = THREE.ShaderChunk[key], from = src.indexOf('vec3 AgXToneMapping('), to = src.indexOf('vec3 NeutralToneMapping(');
-  if (!src.includes('hlFilm') && from > 0 && to > from) THREE.ShaderChunk[key] = src.slice(0, from) + `float hlFilm( float x ) { return 1. - exp( - pow( x * 1.29, 1.16 ) * .745 ); }
+  if (!src.includes('hlFilm') && from > 0 && to > from) THREE.ShaderChunk[key] = src.slice(0, from) + `float hlFilm( float x ) { return 1. - exp( - pow( x * 1.29, 1.24 ) * .77 ); }
     vec3 AgXToneMapping( vec3 color ) {
       color = max( color, vec3( 0. ) ) * toneMappingExposure; const vec3 w = vec3( .2126, .7152, .0722 ); float y = dot( color, w );
       vec3 a = vec3( hlFilm( color.r ), hlFilm( color.g ), hlFilm( color.b ) ), b = min( color * hlFilm( y ) / max( y, 1e-5 ), vec3( 1.2 ) );
@@ -190,7 +190,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   spaceAt(0);
   function setLight(x) {
     light = { ...x }; const w = strengths(light); u.wN.value.set(...w.N).multiplyScalar(gain[0]); u.wL.value.setScalar(w.L * gain[1]); u.uGlow.value = w.glow; u.uSky.value.set(...w.N);
-    u.uOcc.value = 2.4 / Math.max(0.02, level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L); sun.intensity = sunMax * w.sun; base = w.exposure * (metered ? opened(w) : 1); renderer.toneMappingExposure = base * iris; mixEnv(); onChange();
+    u.uOcc.value = 2.4 / Math.max(0.02, level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L); sun.intensity = sunMax * w.sun; base = w.exposure * tone * (metered ? opened(w) : 1); renderer.toneMappingExposure = base * iris; mixEnv(); onChange();
   }
   /** Like a photographer's meter: how bright the whole room looks, its colours included, and how far to open up for a dark one or close down for one all in white. A room in between stays as it is. */
   function roomBrightness(w) {
@@ -229,7 +229,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     const { light: seen, back } = want ? lightAhead(camera, space) : { light: 0 }, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) * Math.min(1.5, Math.max(1, (0.18 / back) ** 0.5)) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
     iris = next; renderer.toneMappingExposure = base * iris; return true;
   }
-  let metered = false, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
+  let metered = false, tone = 1, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
   /** The light on curved parts, evened out between neighbouring corners. */
   function evenLone(src, { spots, web, probe }) {
     let a = new Float32Array(spots * 6), n = new Float32Array(spots); for (let s = 0; s < spots; s++) for (let k = 0; k < 6; k++) a[s * 6 + k] = src[probe[s] * 6 + k];
@@ -266,7 +266,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     // swap
     const old = group, oldPanes = glassGroup, oldR = result; group = next; glassGroup = panes; floors = under; result = r; shown = g; scene.add(group, glassGroup);
     if (old) { scene.remove(old, oldPanes); [...old.children, ...oldPanes.children].forEach((m) => m.geometry.dispose()); } if (oldR && oldR !== r) oldR.dispose();
-    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
+    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; tone = room.exposure || 1; all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
     if (room.sun) { const d = room.sun.dir, c = [(room.lo[0] + room.hi[0]) / 2, 0.6, (room.lo[2] + room.hi[2]) / 2], R = Math.hypot(room.hi[0] - room.lo[0], room.hi[2] - room.lo[2]) / 2 + 0.6, k = Math.max(...room.sun.c); sun.position.set(c[0] + d[0] * 12, c[1] + d[1] * 12, c[2] + d[2] * 12); sun.target.position.set(...c); sun.target.updateMatrixWorld(); sun.color.setRGB(...room.sun.c.map((x) => x / k)); sunMax = k * Math.PI; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 24 }); sun.shadow.camera.updateProjectionMatrix(); } else sunMax = 0;
     renderer.shadowMap.needsUpdate = true; if (result.pass || same) showLight(); else setLight(light); if (same) captureSoon(); else capture(2);
     return true;
