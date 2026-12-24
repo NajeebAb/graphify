@@ -26,13 +26,24 @@ function rod(g, m, a, b, r0, r1 = r0, seg = 10) {
 const tube = (g, m, pts, r, n = 20, seg = 8) => mesh(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), n, r, seg, false), m);
 
 // ---------- the room ----------
-function room(P, plan) {
-  const g = new THREE.Group(), { W, win, open, mid, col } = plan, flat = (w, h, m, x, y, z, rot) => mesh(g, planeGeo(w, h), m, x, y, z, { rot });
+/** Floor, ceiling and walls, with the two tall windows behind the camera. */
+function walls(P, plan) {
+  const g = new THREE.Group(), { W, win, open } = plan, flat = (w, h, m, x, y, z, rot) => mesh(g, planeGeo(w, h), m, x, y, z, { rot });
   flat(W, Z, P.floorMat(W), W / 2, 0, Z / 2, [-Math.PI / 2, 0, 0]); flat(W, Z, P.ceiling, W / 2, C, Z / 2, [Math.PI / 2, 0, 0]);
   flat(W, C, P.wall, W / 2, C / 2, 0); flat(Z, C, P.wall, 0, C / 2, Z / 2, [0, Math.PI / 2, 0]);
   // right wall, with its window
-  const side = (z0, z1, y0, y1) => flat(z1 - z0, y1 - y0, P.wall, W, (y0 + y1) / 2, (z0 + z1) / 2, [0, -Math.PI / 2, 0]), { z0, z1, y0, y1 } = win, zc = (z0 + z1) / 2, L = z1 - z0, hc = (y0 + y1) / 2;
+  const side = (z0, z1, y0, y1) => flat(z1 - z0, y1 - y0, P.wall, W, (y0 + y1) / 2, (z0 + z1) / 2, [0, -Math.PI / 2, 0]), { z0, z1, y0, y1 } = win;
   side(0, z0, 0, C); side(z1, Z, 0, C); side(z0, z1, 0, y0); side(z0, z1, y1, C);
+  // behind the camera: two tall windows
+  const back = (x0, x1, a, b) => flat(x1 - x0, b - a, P.wall, (x0 + x1) / 2, (a + b) / 2, Z, [0, Math.PI, 0]), edges = [0, ...open.flat(), W];
+  for (let i = 0; i < edges.length; i += 2) back(edges[i], edges[i + 1], 0, C);
+  for (const [a, b] of open) { back(a, b, 0, 0.06); back(a, b, 2.5, C); for (const x of [a + 0.02, (a + b) / 2, b - 0.02]) box(g, 0.04, 2.44, 0.05, P.frame, x, 1.28, Z + 0.1); for (const y of [0.08, 2.48]) box(g, b - a, 0.04, 0.05, P.frame, (a + b) / 2, y, Z + 0.1); mesh(g, planeGeo(b - a + 1.2, 3.4), P.sky, (a + b) / 2, 1.3, Z + 0.5, { rot: [0, Math.PI, 0] }); }
+  box(g, W, 0.08, 0.012, P.skirting, W / 2, 0.04, Z - 0.006, NOSHADE); box(g, 0.012, 0.08, Z - plan.B, P.skirting, 0.006, 0.04, (Z + plan.B) / 2, NOSHADE); box(g, 0.012, 0.08, Z - plan.B, P.skirting, W - 0.006, 0.04, (Z + plan.B) / 2, NOSHADE);
+  return g;
+}
+/** What is fixed to the walls and the ceiling: the window over the sink, the grooved boards, the black line and the downlights. up: the group for what hangs on the ceiling. */
+function fittings(P, plan, g, up = g) {
+  const { W, win, mid, col } = plan, { z0, z1, y0, y1 } = win, zc = (z0 + z1) / 2, L = z1 - z0, hc = (y0 + y1) / 2;
   for (const [y, s] of [[y0, -1], [y1, 1]]) box(g, 0.16, 0.012, L, P.counterMat(1, 1), W + 0.08, y + s * 0.006, zc);
   for (const [z, s] of [[z0, -1], [z1, 1]]) box(g, 0.16, y1 - y0, 0.012, P.counterMat(1, 1), W + 0.08, hc, z + s * 0.006);
   const fx = W + 0.05, f = 0.05; // black sliding window: outer frame, two sashes, frosted panes
@@ -43,22 +54,17 @@ function room(P, plan) {
     for (const z of [a + 0.024, b - 0.024]) rbox(g, 0.026, y1 - y0 - 2 * f, 0.048, P.frame, x, hc, z, {}, 0.003);
   }
   mesh(g, planeGeo(L - 0.06, y1 - y0 - 0.06), P.frost, W + 0.068, hc, zc, { shadow: false, rot: [0, -Math.PI / 2, 0] });
-  // behind the camera: two tall windows
-  const back = (x0, x1, a, b) => flat(x1 - x0, b - a, P.wall, (x0 + x1) / 2, (a + b) / 2, Z, [0, Math.PI, 0]), edges = [0, ...open.flat(), W];
-  for (let i = 0; i < edges.length; i += 2) back(edges[i], edges[i + 1], 0, C);
-  for (const [a, b] of open) { back(a, b, 0, 0.06); back(a, b, 2.5, C); for (const x of [a + 0.02, (a + b) / 2, b - 0.02]) box(g, 0.04, 2.44, 0.05, P.frame, x, 1.28, Z + 0.1); for (const y of [0.08, 2.48]) box(g, b - a, 0.04, 0.05, P.frame, (a + b) / 2, y, Z + 0.1); mesh(g, planeGeo(b - a + 1.2, 3.4), P.sky, (a + b) / 2, 1.3, Z + 0.5, { rot: [0, Math.PI, 0] }); }
   // grooved boards above the shelf, round the corner and over the window
   const px = mid + col / 2 + 0.008, t = 0.014;
   box(g, W - px, C - SHELF, t, P.panel, (px + W) / 2, (C + SHELF) / 2, t / 2);
   const strip = (a, b, lo, hi) => box(g, t, hi - lo, b - a, P.panel, W - t / 2, (lo + hi) / 2, (a + b) / 2), end = Math.min(Z - 0.7, plan.B + 0.02);
   strip(t, z0 - 0.02, SHELF, C); strip(z0 - 0.02, z1 + 0.02, y1 + 0.02, C); strip(z1 + 0.02, end, SHELF, C);
   // ceiling: a black line running round, and downlights in pairs
-  const inX = 0.92, inZ = 0.95; box(g, W - 2 * inX, 0.01, 0.024, P.track, W / 2, C - 0.004, inZ, NOSHADE); box(g, 0.024, 0.01, Z - inZ - 1.2, P.track, W - inX, C - 0.004, (Z + inZ - 1.2) / 2 - 0.012, NOSHADE);
+  const inX = 0.92, inZ = 0.95; box(up, W - 2 * inX, 0.01, 0.024, P.track, W / 2, C - 0.004, inZ, NOSHADE); box(up, 0.024, 0.01, Z - inZ - 1.2, P.track, W - inX, C - 0.004, (Z + inZ - 1.2) / 2 - 0.012, NOSHADE);
   for (const x of [0.86, W - 0.52]) for (const z of [1.5, 3.3, 5.2]) for (const d of [-0.055, 0.055]) {
-    mesh(g, circleGeo(0.032, 20), P.spotCool, x, C - 0.003, z + d, { shadow: false, receive: false, rot: [Math.PI / 2, 0, 0] });
-    mesh(g, torGeo(0.039, 0.005, 6, 28), P.track, x, C - 0.003, z + d, { shadow: false, rot: [Math.PI / 2, 0, 0] });
+    mesh(up, circleGeo(0.032, 20), P.spotCool, x, C - 0.003, z + d, { shadow: false, receive: false, rot: [Math.PI / 2, 0, 0] });
+    mesh(up, torGeo(0.039, 0.005, 6, 28), P.track, x, C - 0.003, z + d, { shadow: false, rot: [Math.PI / 2, 0, 0] });
   }
-  box(g, W, 0.08, 0.012, P.skirting, W / 2, 0.04, Z - 0.006, NOSHADE); box(g, 0.012, 0.08, Z - plan.B, P.skirting, 0.006, 0.04, (Z + plan.B) / 2, NOSHADE); box(g, 0.012, 0.08, Z - plan.B, P.skirting, W - 0.006, 0.04, (Z + plan.B) / 2, NOSHADE);
   return g;
 }
 
@@ -250,8 +256,11 @@ function trailing(g, P, x, y, z, seed, down) {
     tube(g, P.leafDark, [0, 0.09, 0.18, 0.3, 0.5, 0.75, 1].map(P3), 0.0011, 14, 4); const n = Math.round(L / 0.016); for (let i = 0; i < n; i++) { const [X, Yy, Zz] = P3(0.12 + (0.88 * i) / n), s = i % 2 ? 1 : -1; leafAt(g, i % 3 ? P.leaf : P.leaf2, X, Yy, Zz, 0.021 + 0.008 * r(), 0.015 + 0.004 * r(), 0.4 + 0.5 * r(), s * 0.5, s * (1.9 + 0.5 * r())); } }
 }
 
+const lamps = (P, plan) => { const g = new THREE.Group(), { x, z1, end } = plan.island; chandelier(g, P, x + 0.02, z1 + 0.1, 0.82, 3); chandelier(g, P, x - 0.02, end - 0.62, 0.72, 8); return g; };
 /** The whole kitchen as groups: the room first, then what stands in it. */
 export function buildGrand(P, plan) {
-  const lamps = new THREE.Group(), { x, z1, end } = plan.island; chandelier(lamps, P, x + 0.02, z1 + 0.1, 0.82, 3); chandelier(lamps, P, x - 0.02, end - 0.62, 0.72, 8);
-  return { shell: room(P, plan), parts: [backRun(P, plan), leftRun(P, plan), rightRun(P, plan), island(P, plan), lamps] };
+  const shell = walls(P, plan); fittings(P, plan, shell); return { shell, parts: [...furniture(P, plan), lamps(P, plan)] };
 }
+const furniture = (P, plan) => [backRun(P, plan), leftRun(P, plan), rightRun(P, plan), island(P, plan)];
+/** The same kitchen inside a house that has its own walls, floor and ceiling. up: where things on the ceiling go. */
+export function furnishGrand(P, plan, room, up) { fittings(P, plan, room, up); room.add(...furniture(P, plan), lamps(P, plan)); }

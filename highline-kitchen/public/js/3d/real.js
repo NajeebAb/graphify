@@ -226,10 +226,10 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   let base = 1, iris = 1;
   /** The eye getting used to a darker or brighter corner, and opening up further for dark colours. want: the light it likes to see (0: no change). Returns whether the picture changed. */
   function adapt(camera, space, want, dt) {
-    const { light: seen, back } = want ? lightAhead(camera, space) : { light: 0 }, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) * Math.min(1.5, Math.max(1, (0.18 / back) ** 0.5)) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
+    const { light: seen, back } = want ? lightAhead(camera, space) : { light: 0 }, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) * Math.min(1.5, Math.max(1, (0.18 / back) ** 0.5)) * (tones[space] || 1) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
     iris = next; renderer.toneMappingExposure = base * iris; return true;
   }
-  let metered = false, tone = 1, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
+  let tones = [], metered = false, tone = 1, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
   /** The light on curved parts, evened out between neighbouring corners. */
   function evenLone(src, { spots, web, probe }) {
     let a = new Float32Array(spots * 6), n = new Float32Array(spots); for (let s = 0; s < spots; s++) for (let k = 0; k < 6; k++) a[s * 6 + k] = src[probe[s] * 6 + k];
@@ -241,7 +241,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
 
   /**
    * Builds the room from a scene made with createPalette(): root holds plain meshes whose materials carry looks.
-   * room: { lo, hi, eye, windows, sun: { dir, c }, spaces?: [{ lo, hi, eye }] }; spaceOf(mesh) → which space it stands in. Resolves true once it is on show, false when a newer one took over.
+   * room: { lo, hi, eye, windows, sun: { dir, c }, spaces?: [{ lo, hi, eye, tone? }] }; spaceOf(mesh) → which space it stands in. Resolves true once it is on show, false when a newer one took over.
    */
   async function mount(root, { room, cell = high ? 0.035 : 0.055, passes = high ? 14 : 8, tagOf = () => '', spaceOf = null, dropOf, first = high ? 2 : 1, wait = 9000, target = null, camera }) {
     const id = ++token, look = (m) => m.userData.look || null, tag = spaceOf ? (o) => `${spaceOf(o)}|${tagOf(o)}` : (o) => `0|${tagOf(o)}`, part = (t) => { const i = t.indexOf('|'); return [+t.slice(0, i), t.slice(i + 1)]; };
@@ -266,7 +266,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     // swap
     const old = group, oldPanes = glassGroup, oldR = result; group = next; glassGroup = panes; floors = under; result = r; shown = g; scene.add(group, glassGroup);
     if (old) { scene.remove(old, oldPanes); [...old.children, ...oldPanes.children].forEach((m) => m.geometry.dispose()); } if (oldR && oldR !== r) oldR.dispose();
-    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; tone = room.exposure || 1; all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
+    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; tone = room.exposure || 1; tones = all.map((sp) => sp.tone || 1); all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
     if (room.sun) { const d = room.sun.dir, c = [(room.lo[0] + room.hi[0]) / 2, 0.6, (room.lo[2] + room.hi[2]) / 2], R = Math.hypot(room.hi[0] - room.lo[0], room.hi[2] - room.lo[2]) / 2 + 0.6, k = Math.max(...room.sun.c); sun.position.set(c[0] + d[0] * 12, c[1] + d[1] * 12, c[2] + d[2] * 12); sun.target.position.set(...c); sun.target.updateMatrixWorld(); sun.color.setRGB(...room.sun.c.map((x) => x / k)); sunMax = k * Math.PI; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 24 }); sun.shadow.camera.updateProjectionMatrix(); } else sunMax = 0;
     renderer.shadowMap.needsUpdate = true; if (result.pass || same) showLight(); else setLight(light); if (same) captureSoon(); else capture(2);
     return true;

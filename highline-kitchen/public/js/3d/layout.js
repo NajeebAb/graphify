@@ -55,8 +55,9 @@ const sinkCentre = (mods, x0 = 0) => { let x = x0; for (const [t, w] of mods) { 
 export function grandPlan(a, b) {
   const mid = a / 2, z0 = 1.7, block = 0.92, table = Math.min(2.4, Math.max(1.8, b * 0.55)), wide = Math.min(1.28, a - 3.3), end = z0 + block + table;
   return { grand: { W: a, B: b, C: 3, Z: 7.2, mid, col: 0.94, island: { x: mid + 0.04, z0, z1: z0 + block, end, wide }, win: { z0: 1.32, z1: Math.min(2.98, b - 0.3), y0: 1.14, y1: 2.06 }, open: [[0.55, a * 0.43], [a * 0.57, a - 0.55]] },
-    runs: [], windowX: null, plant: null, turn: [-0.95, 0.95], inside: [a, 7.2, 3],
-    views: { overview: { t: [mid + 0.35, 1.02, 1.75], c: [mid - 1.5, 1.66, 6.5] }, narrow: { t: [mid + 0.1, 1.15, 1.6], c: [mid - 0.55, 1.62, 6.95] } } };
+    runs: [], windowX: null, plant: null, inside: [a, 7.2, 3], // a closed room: the visitor stands and walks in it (width, depth, height)
+    views: { overview: { t: [mid + 0.35, 1.02, 1.75], c: [mid - 1.5, 1.66, 6.5] }, narrow: { t: [mid + 0.1, 1.15, 1.6], c: [mid - 0.55, 1.62, 6.95] },
+      close: { t: [mid + 0.1, 1.2, 0.3], c: [(0.64 + mid + 0.04 - wide / 2) / 2, 1.55, 2.7] }, top: { t: [mid + 0.15, 0.5, 2.3], c: [mid - 1.05, 2.72, 6.35] } } };
 }
 
 /** Runs, window, decor and camera for a design ({ layout, wa, wb } with sizes in cm). */

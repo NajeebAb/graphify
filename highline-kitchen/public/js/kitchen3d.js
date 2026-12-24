@@ -15,6 +15,8 @@ import { buildTvRun, buildLivingRoom } from './3d/tvunit.js';
 import { buildRoom, roomLight } from './3d/room.js';
 import { pendant, linearPendant, floorPlant } from './3d/decor.js';
 import { buildGrand, grandLight } from './3d/villa.js';
+import { createWalker, KEYS } from './3d/walker.js';
+import { bindHand, floorGrid, tapTarget, goTo } from './3d/hand.js';
 
 export function webglAvailable() {
   try {
@@ -35,8 +37,8 @@ export function defaultQuality() {
 function withViews(spec) {
   const { t, c } = spec.views.overview;
   const T = new THREE.Vector3(...t), C = new THREE.Vector3(...c);
-  spec.views.close = { t, c: T.clone().lerp(C, 0.55).toArray() };
-  spec.views.top = { t, c: [t[0] + 1.4, 5.2, t[2] + 2.6] };
+  spec.views.close ||= { t, c: T.clone().lerp(C, 0.55).toArray() };
+  spec.views.top ||= { t, c: [t[0] + 1.4, 5.2, t[2] + 2.6] };
   return spec;
 }
 
@@ -102,6 +104,9 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.5;
   controls.minAzimuthAngle = 0.05; controls.maxAzimuthAngle = 1.52;
   controls.enablePan = false; controls.enabled = interactive; controls.rotateSpeed = 0.7;
+  // a closed room is seen from inside: there the visitor looks around and walks instead of turning the room like a model
+  const walk = createWalker(); let floor = null, own = false; // the room's plain meshes, for taps; own: the camera follows the visitor
+  const roaming = () => interactive && !!spec?.inside;
 
   let light = { ...(STATES[startMood] || STATES.day) }, lightTween = null, lightQueue = [];
   const cDay = new THREE.Color(MOODS.day.bg), cEve = new THREE.Color(MOODS.evening.bg);
@@ -129,7 +134,8 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     const token = ++buildToken; await Promise.all([loadModels(modelsFor(design)), breath()]); if (token !== buildToken) return;
     const P = createPalette(design), { g, plan, room } = assemble(design, P), dropOf = dropPlan(g); await breath(); if (token !== buildToken) return P.dispose();
     if (!(await real.mount(g, { room, dropOf, target: screen.target, camera })) || token !== buildToken) return;
-    await screen.warm(); if (token !== buildToken) return; palette?.dispose(); palette = P; spec = plan; applyMood(); [controls.minAzimuthAngle, controls.maxAzimuthAngle] = plan.turn || [0.05, 1.52];
+    await screen.warm(); if (token !== buildToken) return; palette?.dispose(); palette = P; spec = plan; applyMood(); if (reframe) own = false; controls.enabled = interactive && !plan.inside;
+    if (plan.inside) { floor = g; walk.grid = floorGrid(g, { W: plan.inside[0], D: plan.inside[1] }).grid; } else floor = walk.grid = null;
     if (reframe) setView('overview', false);
     const key = design.type === 'wardrobe' ? 'w-' + design.wlayout : design.type === 'tv' ? 'tv-' + design.display + '-' + design.niche : design.layout, relayout = !quiet && reframe && !introPending && previousLayout && previousLayout !== key; previousLayout = key;
     if (introPending) { introPending = false; startIntro(); } else if (relayout && !reducedMotion()) startAssembly(1.8);
@@ -170,7 +176,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   function endIntro() {
     if (!introRunning) return;
     introRunning = false; finishAssembly(); lightQueue = []; lightTween = null;
-    if (tween) { controls.target.copy(tween.toT); camera.position.copy(tween.toC); tween = null; controls.update(); swayFrom = performance.now(); }
+    if (tween) { controls.target.copy(tween.toT); camera.position.copy(tween.toC); tween = null; settle(); swayFrom = performance.now(); }
     light = { ...STATES.day }; applyMood(); onIntroEnd?.();
   }
 
@@ -178,19 +184,30 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   let tween = null, swaying = sway, viewName = 'overview';
   /** The place a view is seen from: a tall phone screen has its own for wide rooms. */
   const viewOf = (name) => (name === 'overview' && camera.aspect < 0.9 && spec?.views.narrow) || spec?.views[name];
-  /** In a closed room the camera stays between the walls: it is drawn towards what it looks at. Above the ceiling it is free. */
-  function keepInside() {
-    if (!spec?.inside) return; const [W, D, C] = spec.inside, p = camera.position, t = controls.target, free = Math.max(0, p.y - C + 0.25) * 4; let k = 1;
-    for (const [a, lo, hi] of [['x', 0.75 - free, W - 0.75 + free], ['z', 0.3 - free, D - 0.12 + free]]) { const d = p[a] - t[a]; if (p[a] > hi) k = Math.min(k, (hi - t[a]) / d); else if (p[a] < lo) k = Math.min(k, (lo - t[a]) / d); }
-    if (k < 1) p.lerpVectors(t, p.clone(), Math.max(0.1, k));
+  /** After the camera or its target was set: let the orbit controls take over from there (in a closed room there is nothing to orbit). */
+  const settle = () => { own = false; if (spec?.inside) camera.lookAt(controls.target); else controls.update(); };
+  /** The visitor takes over from wherever the camera is. */
+  function adopt() {
+    if (own) return; own = true; const p = camera.position, d = controls.target.clone().sub(p).normalize();
+    walk.place({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(Math.max(-1, Math.min(1, d.y))) });
   }
+  function followVisitor(dt, now) {
+    if (!walk.step(dt, now)) return; camera.position.set(walk.x, walk.y, walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
+    controls.target.set(0, 0, -2.5).applyQuaternion(camera.quaternion).add(camera.position); dirty = true;
+  }
+  const takeOver = () => { if (!roaming()) return false; endIntro(); finishAssembly(); swaying = false; tween = null; adopt(); return true; };
+  bindHand(canvas, { active: roaming, onStart: takeOver, onLook(dx, dy) { const k = camera.fov / 62 * 0.0044; walk.look(dx * k, dy * k * 0.8); }, onWalk: (f, r) => walk.push(f, r), onTap: (x, y) => goTo(walk, tapTarget(canvas, camera, floor, walk.grid, x, y)) });
+  if (interactive) for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => { // arrows and W A S D, as in the whole home
+    const k = KEYS[e.key.toLowerCase()]; if (!k || !visible || /input|textarea|select/i.test(e.target?.tagName || '')) return;
+    if (type === 'keyup') { walk.keys.delete(k); return; } if (!takeOver()) return; e.preventDefault(); walk.keys.add(k);
+  });
   let swayFrom = performance.now(); // the sway starts from wherever the camera is, so it never jumps
   controls.addEventListener('start', () => { endIntro(); swaying = false; tween = null; });
   function setView(name, animate = true) {
     const v = viewOf(name); if (!v) return;
     viewName = name;
     const toT = new THREE.Vector3(...v.t), toC = new THREE.Vector3(...v.c);
-    if (!animate) { controls.target.copy(toT); camera.position.copy(toC); controls.update(); swayFrom = performance.now(); invalidate(); return; }
+    own = false; if (!animate) { controls.target.copy(toT); camera.position.copy(toC); settle(); swayFrom = performance.now(); invalidate(); return; }
     tween = { fromT: controls.target.clone(), fromC: camera.position.clone(), toT, toC, start: performance.now(), dur: 900 };
     swaying = false;
   }
@@ -209,9 +226,9 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
   canvas.addEventListener('webglcontextrestored', () => { running = true; real.capture(2); renderer.shadowMap.needsUpdate = true; invalidate(); }, false);
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) invalidate(); }); io.observe(canvas);
 
-  let lastSway = 0;
+  let lastSway = 0, before = 0;
   function loop(now) {
-    frameReq = requestAnimationFrame(loop);
+    frameReq = requestAnimationFrame(loop); const dt = Math.min(0.1, (now - before) / 1000); before = now;
     if (running && !real.photographed && screen.waiting(now) < 2) { real.work(dirty ? 1 : 2); screen.mark(); } if (!visible || !running || !spec) return;
     if (assembly) { stepAssembly(now); dirty = true; }
     if (lightQueue.length && now >= lightQueue[0].at) { const q = lightQueue.shift(); fadeLight(q.to, q.dur); }
@@ -224,7 +241,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     if (tween) {
       const k = Math.min(1, (now - tween.start) / tween.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(tween.fromT, tween.toT, e); camera.position.lerpVectors(tween.fromC, tween.toC, e);
-      camera.lookAt(controls.target); dirty = true; if (k === 1) { tween = null; controls.update(); swayFrom = now; }
+      camera.lookAt(controls.target); dirty = true; if (k === 1) { tween = null; settle(); swayFrom = now; }
     } else if (swaying && spec) {
       if (now - lastSway < 32) return; // the slow hero sway looks the same at 30 fps, for half the GPU work
       lastSway = now;
@@ -233,7 +250,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
       const r = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z) + Math.sin(t * 0.22) * 0.28;
       camera.position.set(T.x + Math.sin(a0) * r, T.y + off.y, T.z + Math.cos(a0) * r); camera.lookAt(T); controls.target.copy(T);
       dirty = true;
-    } else { controls.update(); keepInside(); }
+    } else if (roaming()) { if (own) followVisitor(dt, now); } else controls.update();
     if (!dirty) { screen.rest(now); return; }
     if (!screen.frame(now, !swaying)) return; dirty = false; onFrame?.();
     if (rebaseAt) { // shift every animation clock by the time the first frame took
@@ -261,7 +278,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
       const pos = camera.position.clone(), target = controls.target.clone(), name = viewName;
       setView('overview', false);
       const shot = api.snapshot(w, h);
-      camera.position.copy(pos); controls.target.copy(target); controls.update(); viewName = name; invalidate();
+      camera.position.copy(pos); controls.target.copy(target); settle(); viewName = name; invalidate();
       return shot;
     },
     get design() { return current; },
@@ -279,7 +296,7 @@ export function createKitchenViewer(canvas, { sway = false, interactive = true, 
     setView,
     resetView() { setView('overview'); },
     /** Puts the camera at c, looking at t (for pictures). */
-    look(t, c, fov = 0) { endIntro(); finishAssembly(); tween = null; swaying = false; controls.target.set(...t); camera.position.set(...c); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.lookAt(controls.target); invalidate(); },
+    look(t, c, fov = 0) { endIntro(); finishAssembly(); tween = null; swaying = own = false; controls.target.set(...t); camera.position.set(...c); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.lookAt(controls.target); invalidate(); },
     snapshot(w = 640, h = 400) {
       endIntro(); finishAssembly();
       screen.finish(10);

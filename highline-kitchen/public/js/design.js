@@ -155,7 +155,8 @@ function syncUI() {
   const tab = $('#tab-2').getAttribute('aria-selected') === 'true' ? 1 : $('#tab-1').getAttribute('aria-selected') === 'true' ? 0 : 2;
   if (NEXT_TEXT[tab]) $('#nextTab').firstChild.textContent = NEXT_TEXT[tab]() + ' ';
   history.replaceState(null, '', designUrl(d).replace(location.origin, ''));
-  $('#homeLink').href = `/home3d?${projectQuery(projectTypes().map(designOf).sort((a, b) => (b === d) - (a === d)), excluded)}`; // the whole home, with every design of this visit
+  moveHint(d.type === 'kitchen' && d.layout === 'grand');
+  $('#homeLink').href = `/home3d?${projectQuery(projectTypes().map(designOf).sort((a, b) => (b === d) - (a === d)), excluded)}&walk=1&room=${{ kitchen: 'kitchen', wardrobe: 'closet', tv: 'living' }[d.type]}`; // the whole home, with every design of this visit: one steps into the room on show
   $('#chosenText').textContent = proj ? `${projectTitle(projectDesigns())}\n${describeOrderDesigns({ designs: projectDesigns() })}` : describeDesign(d);
 }
 // ---------- wall lengths ----------
@@ -193,6 +194,12 @@ for (const id of ['sizeA', 'sizeB']) {
   });
 }
 
+/** How to move, said once each time it changes: round a corner kitchen, or on foot inside the room that is built all round. */
+function moveHint(roam) {
+  const h = $('#dragHint'); if (h.classList.contains('roam') === roam && h.dataset.said) return; h.dataset.said = '1'; h.classList.toggle('roam', roam);
+  h.textContent = roam ? (matchMedia('(pointer: coarse)').matches ? 'اسحب وتلفّت • المس أي مكان وتمشي له' : 'اسحب وتلفّت • اضغط أي مكان وتمشي له، أو بالأسهم') : 'اسحب للتدوير • قرّب بالعجلة أو بإصبعين';
+  h.style.animation = 'none'; void h.offsetWidth; h.style.animation = '';
+}
 function setDesign(d, touch = true) {
   state.design = resolveDesign(d);
   last[state.design.type] = state.design;

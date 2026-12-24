@@ -138,7 +138,8 @@
   .seg button { padding: 6px 11px; font-size: .8rem; }
   .seg-views { bottom: 12px; }
   .home-link { top: 64px; padding: 7px 11px 7px 8px; font-size: .8rem; }
-  .drag-hint { display: none; }
+  .drag-hint:not(.roam) { display: none; }
+  .drag-hint { bottom: 64px; font-size: .76rem; }
   .panel-head { padding: 18px 18px 4px; }
   .tabs { padding: 10px 10px 0; }
   .tabs button { font-size: .74rem; }

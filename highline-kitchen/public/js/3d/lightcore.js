@@ -295,7 +295,8 @@ export function createShare(sc, [c0, c1, v0, v1]) {
         const far = 0.35 / (step * cell); // nearness beyond which this step would blur something
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const i = (b + y * w + x) * 7; let n = 2; for (let m = 0; m < 6; m++) dst[i + m] = src[i + m] * 2; dst[i + 6] = src[i + 6];
-          if (src[i + 6] < far) for (let s = -1; s <= 1; s += 2) { const X = x + s * dx, Y = y + s * dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = (b + Y * w + X) * 7; if (src[j + 6] >= far) continue; n++; for (let m = 0; m < 6; m++) dst[i + m] += src[j + m]; }
+          if (src[i + 6] < far) for (let s = -1; s <= 1; s += 2) { const X = x + s * dx, Y = y + s * dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const at = b + Y * w + X, j = at * 7; if (src[j + 6] >= far || phase[t0 + at] === 254) continue; // (a patch behind something has no light of its own to share)
+            n++; for (let m = 0; m < 6; m++) dst[i + m] += src[j + m]; }
           for (let m = 0; m < 6; m++) dst[i + m] /= n;
         }
       }

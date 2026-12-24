@@ -60,6 +60,15 @@ test('a closed white room with one lamp: light is even, never negative, and doub
   assert.ok(one.every((x) => Number.isFinite(x) && x >= 0)); assert.ok(sum(one) > 0); assert.ok(Math.abs(sum(two) / sum(one) - 2) < 0.1);
 });
 
+test('a panel on a wall leaves no ghost of itself on the bare wall beside it', () => {
+  const wall = (a, b, face) => ({ a, b, face }), S = [wall([3, 0, 0], [3, 3, 3], 0), wall([2.98, 0, 0], [3, 3, 1.5], 0), wall([0, 0, 0], [0, 3, 3], 1), wall([0, 0, 0], [3, 0, 3], 3), wall([0, 3, 0], [3, 3, 3], 2), wall([0, 0, 0], [3, 3, 0], 5), wall([0, 0, 3], [3, 3, 3], 4)];
+  const sc = layout({ box: Float32Array.from(S.flatMap((s) => [...s.a, ...s.b])), faces: Uint8Array.from(S, (s) => 1 << s.face), cell: new Float32Array(7).fill(0.1), boxAlbedo: new Float32Array(21).fill(0.8), vert: new Float32Array(0), tri: new Float32Array(0), triSample: new Int32Array(0), triAlbedo: new Float32Array(0), bounds: null,
+    lights: { rects: [], lines: [], points: [{ p: [1.5, 1.5, 1.5], r: 0.05, c: [1, 1, 1] }], sun: null } });
+  const s = createShare(sc, shares(sc, 1)[0]); let r; for (let i = 0; i < 6; i++) { r = s.pass(4); s.setLight(r.light); }
+  const [base, w] = sc.chart, at = []; for (let x = 15; x < 27; x++) { let v = 0; for (let y = 12; y < 18; y++) v += r.light[(base + y * w + x) * 6 + 3] / 6; at.push(v); } // the bare half of the first wall, lamp light at mid height
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] / at[i - 1] < 1.04, `${at.map((v) => v.toFixed(3))}`); // it only falls away from the lamp
+});
+
 test('the whole home builds with the showroom designs and with the largest and smallest rooms a customer can pick', () => {
   for (const list of [null, [{ type: 'kitchen', layout: 'u', style: 'luxury', wa: 540, wb: 480 }, { type: 'wardrobe', wlayout: 'l', ww: 520, wd: 460, island: 'yes' }, { type: 'tv', tw: 520, display: 'both' }], [{ type: 'kitchen', layout: 'straight', style: 'wood', wa: 240 }, { type: 'wardrobe', wlayout: 'wall', ww: 180, wfront: 'sliding' }, { type: 'tv', tw: 240, tvstyle: 'slats' }]]) {
     const ds = homeDesigns(list && list.map((d) => D.resolveDesign(d))), P = { kitchen: createPalette(ds.kitchen), living: createPalette(ds.tv), closet: createPalette(ds.wardrobe) }, looks = new Map();

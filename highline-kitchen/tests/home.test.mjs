@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { homePlan, HOME, homeDesigns } from '../public/js/3d/homeplan.js';
+import { homePlan, HOME, PHOTO_HOME, homeDesigns } from '../public/js/3d/homeplan.js';
 import { resolveDesign, encodeProject, decodeProject, projectQuery, excludedIn } from '../public/js/designs.js';
 import { sumW } from '../public/js/3d/layout.js';
 import { makeGrid, blockRect, inflate, isFree, nearestFree, findPath, lineFree, moveWithCollision } from '../public/js/3d/nav.js';
@@ -92,7 +92,8 @@ test('homeDesigns fills the rooms the customer has not designed with the showroo
   const all = homeDesigns([T({ tvstyle: 'white' }), W({ wstyle: 'open' }), K({ layout: 'u' })]);
   assert.equal(all.tv.tvstyle, 'white'); assert.equal(all.wardrobe.wstyle, 'open'); assert.equal(all.kitchen.layout, 'u');
   const none = homeDesigns(null);
-  assert.equal(none.kitchen.type, 'kitchen'); assert.equal(none.kitchen.layout, 'island', 'the showroom kitchen has an island');
+  assert.equal(none.kitchen.layout, 'grand', 'without a design of their own, visitors walk through the kitchen we really built');
+  assert.equal(PHOTO_HOME.kitchen.layout, 'island', 'the photographed apartment keeps its own plan (for its map)');
 });
 
 test('a project link round-trips every design and drops junk', () => {

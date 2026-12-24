@@ -4,10 +4,10 @@ import { $ } from './common.js';
 import { TOUR } from './3d/tour-data.js';
 import { createPhotoTour } from './phototour.js';
 import { encodeProject, resolveDesign } from './designs.js';
-import { SHOWROOM } from './3d/homeplan.js';
+import { PHOTO_HOME } from './3d/homeplan.js';
 
 /** The designer opened on the piece the tag describes, as it stands in the tour. */
-const likeIt = { kitchen: SHOWROOM.kitchen, wardrobe: SHOWROOM.wardrobe, tv: { ...SHOWROOM.tv, cabinet: 'cb-h13398' } };
+const likeIt = { ...PHOTO_HOME, tv: { ...PHOTO_HOME.tv, cabinet: 'cb-h13398' } };
 const designUrl = (type) => `/design?p=${encodeProject([resolveDesign(likeIt[type])])}`;
 
 export function createPhotoView({ mood, start, onMove, onReady, onTourEnd, onError, onPoint }) {
