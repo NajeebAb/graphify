@@ -5,29 +5,34 @@
 //           and on phones, optionally, turn the phone to look around.
 import * as THREE from '/vendor/three.module.min.js';
 import { OrbitControls } from '/vendor/addons/controls/OrbitControls.js';
+import { EffectComposer } from '/vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '/vendor/addons/postprocessing/RenderPass.js';
+import { OutputPass } from '/vendor/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from '/vendor/addons/postprocessing/UnrealBloomPass.js';
 import { defaultQuality, modelsFor } from './kitchen3d.js';
 import { createPalette } from './3d/palette.js';
 import { createReal } from './3d/real.js';
-import { createScreen } from './3d/screen.js';
+import { createStill } from './3d/still.js';
 import { loadModels } from './3d/models.js';
 import { homePlan, HOME } from './3d/homeplan.js';
 import { buildApartment } from './3d/apartment.js';
-import { makeGrid, blockRect, inflate, nearestFree, isFree } from './3d/nav.js';
-import { track, smoothstep } from './3d/camrig.js';
-import { createWalker, KEYS } from './3d/walker.js';
-import { bindHand, floorGrid, tapTarget, goTo } from './3d/hand.js';
+import { makeGrid, blockRect, inflate, nearestFree, findPath, moveWithCollision, isFree, lineFree } from './3d/nav.js';
+import { track, chaikin, polyPath, glideProfile, damp, dampAngle, smoothstep } from './3d/camrig.js';
 
 // Behind the model, and the soft glow around lamps.
-const MOODS = { day: { glow: [0.03, 3], bgTop: '#f6f3ee', bgBottom: '#ded7cc' }, evening: { glow: [0.045, 2.4], bgTop: '#2b2d33', bgBottom: '#141416' } };
+const MOODS = { day: { bloom: [0.035, 0.45, 3], bgTop: '#f6f3ee', bgBottom: '#ded7cc' }, evening: { bloom: [0.05, 0.5, 2.4], bgTop: '#2b2d33', bgBottom: '#141416' } };
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const BODY = 0.27; // walking keeps this far from walls and furniture
 const DOLL_FOV = 38;
 
 export function createHomeViewer(canvas, { quality = defaultQuality(), mood: startMood = 'day', intro = true, onLabels, onWalk, onMode, onReady } = {}) {
   const high = quality === 'high';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, high ? 1.25 : 1.75);
+  renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -49,24 +54,34 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   controls.minAzimuthAngle = -1.45; controls.maxAzimuthAngle = 1.45; // always from the front half: the back wall never hides a room
   controls.screenSpacePanning = false;
 
+  let composer = null, bloom = null;
+  if (high && renderer.capabilities.isWebGL2) {
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.35, 1.6); composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  }
+  const dropComposer = () => { if (composer) { composer.dispose(); composer = null; bloom = null; pixelRatio = 1; renderer.setPixelRatio(1); scene.backgroundIntensity = 1; resize(); } };
+
   // ---- state ----
   let plan = null, apt = null, palettes = null, grid = null, rawGrid = null, dirty = true, buildToken = 0;
   const invalidate = () => { dirty = true; };
-  const real = createReal({ renderer, scene, high, onChange: () => screen.refresh() }), screen = createScreen({ renderer, scene, camera, high, prepare: (cam, lite) => real.prepare(cam, inside && !lite) });
+  const real = createReal({ renderer, scene, high, onChange: invalidate });
   controls.addEventListener('change', () => { clampTarget(); invalidate(); });
   let light = { eve: startMood === 'evening' ? 1 : 0 }, lightTween = null;
   let mode = 'doll', move = null, film = null, swaying = true, swayFrom = performance.now(), dollHome = null;
-  const walk = createWalker(HOME.EYE); // the visitor
+  const walk = { x: 0, z: 0, yaw: 0, pitch: 0, gyaw: 0, gpitch: 0, glide: null, vel: [0, 0], keys: new Set(), gyro: null };
   let onTourEnd = null;
   let readyResolve; const ready = new Promise((r) => (readyResolve = r));
 
   function applyMood() {
     const D = MOODS.day, E = MOODS.evening, e = light.eve;
-    screen.glow.strength = mix(D.glow[0], E.glow[0], e); screen.glow.threshold = mix(D.glow[1], E.glow[1], e);
+    if (bloom) { bloom.strength = mix(D.bloom[0], E.bloom[0], e); bloom.radius = mix(D.bloom[1], E.bloom[1], e); bloom.threshold = mix(D.bloom[2], E.bloom[2], e); }
     const g = bgCanvas.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
     const c = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), e).getHexString();
     grad.addColorStop(0, c(D.bgTop, E.bgTop)); grad.addColorStop(1, c(D.bgBottom, E.bgBottom));
-    g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true; scene.backgroundIntensity = screen.hdr ? 2 : 1; // the film curve would darken it
+    g.fillStyle = grad; g.fillRect(0, 0, 2, 256); bgTex.needsUpdate = true; scene.backgroundIntensity = composer ? mix(3.1, 1.5, e) : 1; // the film-like tone curve would grey it
     real.setLight({ eve: e, lamps: 1 });
     invalidate();
   }
@@ -76,17 +91,28 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   async function build(designs) {
     const token = ++buildToken, list = [designs.kitchen, designs.tv, designs.wardrobe]; await loadModels([...list.flatMap(modelsFor), 'chair', 'stems', 'fruit']); if (token !== buildToken) return;
     const next = homePlan(designs), P = { kitchen: createPalette(designs.kitchen), living: createPalette(designs.tv), closet: createPalette(designs.wardrobe) }, a = buildApartment(next, P), { room, tagOf, spaceOf } = a;
-    if (!(await real.mount(a.group, { room, tagOf, spaceOf, cell: high ? 0.05 : 0.085, passes: high ? 12 : 7, wait: 15000, target: screen.target, camera })) || token !== buildToken) return;
-    await screen.warm(); if (token !== buildToken) return; if (palettes) Object.values(palettes).forEach((p) => p.dispose()); plan = next; palettes = P; apt = a;
+    if (!(await real.mount(a.group, { room, tagOf, spaceOf, cell: high ? 0.05 : 0.085, passes: high ? 12 : 7, wait: 15000, target: composer?.readBuffer, camera })) || token !== buildToken) return;
+    if (palettes) Object.values(palettes).forEach((p) => p.dispose()); plan = next; palettes = P; apt = a;
     const { W, D } = plan.size; shade.position.set(W / 2, -0.31, D / 2); shade.scale.set(W + 3.4, D + 3.4, 1);
     buildNav(); applyMood(); setVisibility(mode);
     if (!dollHome) { dollHome = fitDoll(); setDollCamera(dollHome); if (intro && !reducedMotion()) startIntro(); }
     invalidate(); readyResolve(); onReady?.();
   }
 
-  // where one can walk; the stubs of the cut-away view are hidden while walking and never block (their full walls do)
+  // occupancy grid from what is actually there: every mesh that stands between the floor and head height blocks
   function buildNav() {
-    ({ raw: rawGrid, grid } = floorGrid(apt.group, plan.size, (o) => { for (let p = o; p; p = p.parent) if (p.visible === false && !p.name.startsWith('wall-')) return false; return true; })); walk.grid = grid;
+    const { W, D } = plan.size, g = makeGrid({ x0: -0.4, z0: -0.4, x1: W + 0.4, z1: D + 0.4, cell: 0.08 }), b = new THREE.Box3();
+    apt.group.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      let vis = true; for (let p = o; p; p = p.parent) if (p.visible === false && !p.name.startsWith('wall-')) vis = false;
+      if (!vis) return;
+      b.setFromObject(o);
+      if (b.max.y < 0.05 || b.min.y > 1.7) return; // flat on the floor (rugs, pools) or overhead (pendants, wall units)
+      if (b.max.x - b.min.x > W || b.max.z - b.min.z > D) return; // the model base
+      blockRect(g, b.min.x, b.min.z, b.max.x, b.max.z);
+    });
+    // stubs of the cut-away view are hidden while walking: they never block (their full walls do)
+    rawGrid = g; grid = inflate(g, BODY);
   }
 
   // ---- visibility per mode ----
@@ -162,6 +188,8 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   }
 
   // ---- walk: the camera glides like a gimbal, never jerks ----
+  // walk.x/z/yaw/pitch is what is drawn; walk.gyaw/gpitch is where the visitor wants to look (drag, keys, phone tilt).
+  // The view eases toward the goal every frame, and moves follow softened paths with gentle starts and stops.
   const look = () => { camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); };
   const walkFov = () => (camera.aspect < 0.8 ? 76 : 66);
   // tall screens look a little further down: the floor you tap to walk sits above the control bar
@@ -190,21 +218,19 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   }
   const isInside = (p) => p[0] > 0.1 && p[0] < plan.size.W - 0.1 && p[2] > 0.1 && p[2] < plan.size.D - 0.35 && p[1] < 2.6;
 
-  /** Go inside, to a room (none: where the walk starts). direct: stand there at once instead of flying in. */
-  function enter(zoneId = null, { direct = false } = {}) {
+  function enter(zoneId = null) {
     cutOpening(); if (!plan || move || mode === 'walk') return;
     const st = standOf(zoneId), p = nearestFree(grid, st.pos[0], st.pos[1], 2.5) || st.pos, pitch = walkPitch(st.pitch);
     const above = [p[0], 4.6, Math.min(p[1] + 1.8, plan.size.D - 0.35)];
     const fast = reducedMotion() ? 0.05 : 1;
-    const arrive = () => { setInside(true); setDetails(true); mode = 'walk'; camera.fov = walkFov(); camera.updateProjectionMatrix(); walk.place({ x: p[0], z: p[1], yaw: st.yaw, pitch }); camera.position.set(walk.x, walk.y, walk.z); look(); controls.enabled = swaying = false; emitWalk(); invalidate(); onMode?.('walk'); };
-    if (direct) return arrive(); onMode?.('entering');
+    onMode?.('entering');
     startMove([
       { t: 0, p: camera.position.toArray(), l: controls.target.toArray(), f: camera.fov },
       { t: 1.9 * fast, p: above, l: [p[0] - Math.sin(st.yaw) * 2.5, 0.4, p[1] - Math.cos(st.yaw) * 2.5], f: 52 },
       { t: 3.7 * fast, p: [p[0], HOME.EYE, p[1]], l: ahead(p[0], p[1], st.yaw, pitch, 4), f: walkFov() },
     ], {
       onTick: (t, k) => { if (k.p[1] < 3.3) setInside(true); if (k.p[1] < 2.7) setDetails(true); },
-      done: arrive,
+      done: () => { setInside(true); setDetails(true); mode = 'walk'; Object.assign(walk, { x: p[0], z: p[1], yaw: st.yaw, pitch, gyaw: st.yaw, gpitch: pitch, glide: null }); look(); emitWalk(); onMode?.('walk'); },
     });
   }
   function exit() {
@@ -224,8 +250,50 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     });
   }
 
-  function glideTo(x, z, where) { if (mode !== 'walk' || move || !walk.glideTo(x, z, where)) return false; invalidate(); return true; }
-  function stepWalk(dt, now) { if (!walk.step(dt, now)) return false; camera.position.set(walk.x, walk.y, walk.z); look(); emitWalk(); return true; }
+  /** Glide to a floor point along the shortest free path, rounded at the turns, at a calm pace. */
+  function glideTo(x, z, { endYaw = null, endPitch = null, vmax = 0.85 } = {}) {
+    if (mode !== 'walk' || !grid) return false;
+    const raw = findPath(grid, [walk.x, walk.z], [x, z]);
+    if (!raw || raw.length < 2) return false;
+    let pts = chaikin(raw, 3);
+    for (let i = 0; i < pts.length - 1; i++) if (!lineFree(grid, pts[i], pts[i + 1])) { pts = raw; break; } // rounding may not cut into furniture
+    const path = polyPath(pts);
+    if (path.length < 0.05 && endYaw == null) return false;
+    const prof = glideProfile(path.length, endYaw != null ? Math.min(1.6, Math.max(0.9, path.length / 5)) : vmax);
+    walk.glide = { path, prof, start: performance.now(), yaw0: walk.gyaw, pitch0: walk.gpitch, endYaw, endPitch, turn: true };
+    invalidate(); return true;
+  }
+  function stepWalk(dt, now) {
+    let moved = false;
+    const g = walk.glide;
+    if (g) {
+      const t = (now - g.start) / 1000, s = g.prof.s(t), L = g.path.length, u = L > 0 ? s / L : Math.min(1, t / g.prof.T);
+      [walk.x, walk.z] = g.path.at(s);
+      if (g.turn) { // face the way you walk, then settle on the room's view at the end
+        const head = L > 0.3 ? g.path.heading(Math.min(L, s + 0.9)) : g.yaw0;
+        let yaw = g.yaw0 + Math.atan2(Math.sin(head - g.yaw0), Math.cos(head - g.yaw0)) * smoothstep(0.02, 0.4, u);
+        let pitch = g.pitch0 + (-0.06 - g.pitch0) * smoothstep(0.02, 0.4, u);
+        if (g.endYaw != null) { const k = smoothstep(0.55, 1, u); yaw += Math.atan2(Math.sin(g.endYaw - yaw), Math.cos(g.endYaw - yaw)) * k; pitch += ((g.endPitch ?? -0.06) - pitch) * k; }
+        walk.gyaw = yaw; walk.gpitch = pitch;
+      }
+      if (t >= g.prof.T) walk.glide = null;
+      moved = true;
+    }
+    // keys: speed eases in and out instead of starting and stopping dead
+    const k = walk.keys, run = k.has('shift') ? 1.9 : 1.1;
+    const f = (k.has('w') || k.has('up') ? 1 : 0) - (k.has('s') || k.has('down') ? 1 : 0), sd = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0), turn = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0);
+    if (f || sd) walk.glide = null;
+    if (turn) { walk.gyaw += turn * dt * 1.3; moved = true; }
+    const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), rx = Math.cos(walk.yaw), rz = -Math.sin(walk.yaw);
+    let tx = fx * f + rx * sd, tz = fz * f + rz * sd; const n = Math.hypot(tx, tz); if (n) { tx *= run / n; tz *= run / n; }
+    walk.vel[0] = damp(walk.vel[0], tx, 5, dt); walk.vel[1] = damp(walk.vel[1], tz, 5, dt);
+    if (Math.hypot(...walk.vel) > 0.01) { [walk.x, walk.z] = moveWithCollision(grid, [walk.x, walk.z], [walk.vel[0] * dt, walk.vel[1] * dt]); moved = true; }
+    // the view eases toward where the visitor is looking
+    const ny = dampAngle(walk.yaw, walk.gyaw, walk.gyro ? 14 : 8, dt), np = damp(walk.pitch, walk.gpitch, walk.gyro ? 14 : 8, dt);
+    if (Math.abs(ny - walk.yaw) > 1e-5 || Math.abs(np - walk.pitch) > 1e-5) { walk.yaw = ny; walk.pitch = np; moved = true; }
+    if (moved) { camera.position.set(walk.x, HOME.EYE, walk.z); look(); emitWalk(); }
+    return moved;
+  }
 
   // ---- the film: a drone establishing shot, a glide in over the dining table, the kitchen, the living room,
   // through the closet door, and a rise back out. Any touch hands the camera back to the visitor where it is.
@@ -236,7 +304,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     if (isInside(p.toArray())) {
       const q = nearestFree(grid, p.x, p.z, 2) || [p.x, p.z], e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
       setInside(true); setDetails(true); mode = 'walk';
-      walk.place({ x: q[0], z: q[1], yaw: e.y, pitch: e.x });
+      Object.assign(walk, { x: q[0], z: q[1], yaw: e.y, pitch: e.x, gyaw: e.y, gpitch: e.x, glide: null });
       camera.fov = walkFov(); camera.updateProjectionMatrix(); look(); emitWalk(); onMode?.('walk');
     } else {
       setDetails(false); setInside(false); mode = 'doll';
@@ -254,26 +322,15 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     const o = start[start.length - 1].t;
     // a peninsula has lamps hanging over it: swing around its end instead of over it
     const pen = kz.spec.runs.find((r) => r.role === 'pen'), arcZ = pen ? Math.max(3.4, pen.pos[2] + pen.modules.reduce((a, [, w]) => a + w, 0) + 0.8) : 3.4;
-    const G = kz.spec.grand, arch = G && plan.walls.find((w) => w.id === 'kitchen-wall').openings.find((q) => q.kind === 'opening');
-    const kitchen = G ? [ // a room of its own: in over its front wall, across the end of the table, out through the opening
-      { t: o + 12, p: [G.mid, 3.6, D + 2.6], l: [G.mid, 0.9, D / 2], f: 50, room: 'kitchen' },
-      { t: o + 14.5, p: [G.mid + 0.3, 3.1, D - 0.1], l: [G.mid, 0.9, 2.6], f: 56 },
-      { t: o + 17, p: [G.mid + 0.5, 2.0, D - 1.05], l: [G.mid, 1.0, 2.0], f: 62 },
-      { t: o + 21, p: [G.mid - 1.2, 1.58, 5.95], l: [G.mid + 0.3, 1.1, 1.5], f: 64 },
-      { t: o + 26, p: [G.mid + 0.9, 1.55, 5.8], l: [G.W - 0.3, 1.1, 2.2] },
-      { t: o + 29, p: [G.W + 0.1, 1.55, (arch.from + arch.to) / 2], l: [lz.x0 + 2.4, 1.2, 2.6] },
-    ] : [
-      { t: o + 12, p: [4.45, 3.3, D + 2.6], l: [2.6, 0.9, D / 2], f: 50, room: 'kitchen' }, // in over the solid wall, clear of the curtains
-      { t: o + 16, p: [4.45, 2.05, D - 0.6], l: [2.3, 1.0, 2.6], f: 62 },
-      { t: o + 21, p: [4.75, 1.55, Math.max(D - 2.95, arcZ + 0.3)], l: [1.7, 1.05, 1.3], f: 64 },
-      { t: o + 26.5, p: [5.35, 1.55, arcZ], l: [2.2, 1.0, 2.2] },
-    ];
     // tall phone screens: a wider lens inside, or rooms are cropped to a sliver
     const lens = (k) => (camera.aspect < 0.8 && k.f != null && k.f > 45 ? { ...k, f: Math.min(82, k.f * 1.24) } : k);
     return [...start,
       { t: o + 4, p: orbit(0.15, 0.62, R * 0.95), l: C, f: DOLL_FOV },
       { t: o + 8, p: orbit(-0.35, 0.52, R * 0.8), l: C },
-      ...kitchen,
+      { t: o + 12, p: [4.45, 3.3, D + 2.6], l: [2.6, 0.9, D / 2], f: 50, room: 'kitchen' }, // in over the solid wall, clear of the curtains
+      { t: o + 16, p: [4.45, 2.05, D - 0.6], l: [2.3, 1.0, 2.6], f: 62 },
+      { t: o + 21, p: [4.75, 1.55, Math.max(D - 2.95, arcZ + 0.3)], l: [1.7, 1.05, 1.3], f: 64 },
+      { t: o + 26.5, p: [5.35, 1.55, arcZ], l: [2.2, 1.0, 2.2] },
       { t: o + 32.5, p: [Math.min(lz.x1 - 1.2, tvX + 1.7), 1.6, D - 0.85], l: [tvX - 0.3, 1.1, 0.3], room: 'living' },
       { t: o + 38, p: [tvX + 0.5, 1.5, s.z + 0.95], l: [tvX, 1.2, 0] },
       { t: o + 43, p: [lz.x1 - 0.6, 1.58, doorZ], l: [cz.x0 + 2.0, 1.35, doorZ - 0.6] },
@@ -315,7 +372,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     setDetails(k.p[1] < 2.7 || inNow); setInside(inNow); mode = inNow ? 'walk' : 'doll';
     camera.position.set(...k.p); camera.lookAt(k.l[0], k.l[1], k.l[2]); camera.fov = k.f; camera.updateProjectionMatrix();
     if (!inNow) updateCutaway(true);
-    controls.enabled = false; swaying = false; camera.updateMatrixWorld(); eye(99); screen.finish(1); return { p: k.p, inside: inNow };
+    controls.enabled = false; swaying = false; camera.updateMatrixWorld(); eye(99); render(); return { p: k.p, inside: inNow };
   }
   /** For tests: film samples that would pass through something at head height, 1.25-2.1 m (door heads at 2.15 pass over). Should be none. */
   function filmClearance() {
@@ -333,26 +390,65 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   const cursor = new THREE.Group();
   cursor.add(new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 48), ringMat), new THREE.Mesh(new THREE.CircleGeometry(0.2, 48), discMat));
   cursor.rotation.x = -Math.PI / 2; cursor.visible = false; cursor.renderOrder = 20; cursor.children.forEach((c) => (c.renderOrder = 20)); scene.add(cursor);
-  let lastHover = 0;
-  bindHand(canvas, {
-    active: () => mode === 'walk' && !move, onStart: () => stopTour(),
-    onLook(dx, dy) { const k = 0.0034 * (camera.fov / 66); walk.look(dx * k, dy * k); invalidate(); },
-    onWalk(f, r) { walk.push(f, r); invalidate(); },
-    onTap(x, y) { const t = tapTarget(canvas, camera, apt.group, grid, x, y); if (goTo(walk, t)) { pulse(t); invalidate(); } },
-    onHover(x, y) {
-      if (x == null) { if (cursor.visible) { cursor.visible = false; invalidate(); } return; } if (performance.now() - lastHover < 40) return; lastHover = performance.now();
-      const t = tapTarget(canvas, camera, apt.group, grid, x, y), p = t && !t.at ? t : null;
-      cursor.visible = !!p; if (p) cursor.position.set(p.x, 0.012, p.z); canvas.style.cursor = t ? 'pointer' : 'grab'; invalidate();
-    },
+  const visibleChain = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  function floorHit(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObject(apt.group, true);
+    const h = hits.find((x) => visibleChain(x.object) && !(x.object.material?.transparent && x.object.material.opacity < 0.3 && x.point.y > 0.02));
+    if (!h || h.point.y > 0.03) return null;
+    return isFree(grid, h.point.x, h.point.z) || nearestFree(grid, h.point.x, h.point.z, 0.6) ? h.point : null;
+  }
+  let down = null, lastHover = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    stopTour();
+    if (mode !== 'walk' || move) return;
+    down = { lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, id: e.pointerId };
+    canvas.setPointerCapture?.(e.pointerId);
   });
+  canvas.addEventListener('pointermove', (e) => {
+    if (mode !== 'walk' || move) return;
+    if (down && down.id === e.pointerId) {
+      const dx = e.clientX - down.lx, dy = e.clientY - down.ly; down.lx = e.clientX; down.ly = e.clientY; // movementX is missing on some phones
+      down.moved += Math.abs(dx) + Math.abs(dy);
+      if (down.moved > 4) {
+        const k = 0.0034 * (camera.fov / 66);
+        walk.gyaw += dx * k; walk.gpitch = Math.max(-1.25, Math.min(1.1, walk.gpitch + dy * k));
+        if (walk.gyro) walk.gyro.yawOffset += dx * k;
+        if (walk.glide) walk.glide.turn = false; // the visitor is looking around: the glide stops steering the view
+        invalidate();
+      }
+      cursor.visible = false;
+    } else if (e.pointerType === 'mouse' && performance.now() - lastHover > 40) {
+      lastHover = performance.now();
+      const p = floorHit(e.clientX, e.clientY);
+      cursor.visible = !!p; if (p) cursor.position.set(p.x, 0.012, p.z);
+      canvas.style.cursor = p ? 'pointer' : 'grab'; invalidate();
+    }
+  });
+  const endDrag = (e) => {
+    if (!down || down.id !== e.pointerId) return;
+    const click = down.moved <= 6 && performance.now() - down.t < 600; down = null;
+    if (click && mode === 'walk' && !move) { const p = floorHit(e.clientX, e.clientY); if (p && glideTo(p.x, p.z)) pulse(p); }
+  };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', () => { down = null; });
+  canvas.addEventListener('pointerleave', () => { if (cursor.visible) { cursor.visible = false; invalidate(); } });
+  canvas.addEventListener('wheel', (e) => {
+    stopTour();
+    if (mode !== 'walk') return;
+    e.preventDefault();
+    camera.fov = Math.max(40, Math.min(85, camera.fov + Math.sign(e.deltaY) * 4)); camera.updateProjectionMatrix(); invalidate();
+  }, { passive: false });
   let pulseAnim = null;
   function pulse(p) { cursor.position.set(p.x, 0.012, p.z); cursor.visible = true; pulseAnim = { start: performance.now() }; }
 
   // keyboard (walk mode)
+  const KEYMAP = { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', w: 'w', a: 'a', s: 's', d: 'd', shift: 'shift' };
   const typing = (e) => /input|textarea|select/i.test(e.target?.tagName || '');
   const onKey = (e, on) => {
     if (typing(e)) return;
-    const k = KEYS[e.key.toLowerCase()]; if (!k) return;
+    const k = KEYMAP[e.key.toLowerCase()]; if (!k) return;
     if (on) stopTour();
     if (mode !== 'walk') return;
     e.preventDefault(); if (on) walk.keys.add(k); else walk.keys.delete(k); invalidate();
@@ -382,7 +478,7 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
   // ---- render loop ----
   function resize() {
     const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
-    screen.resize(w, h);
+    renderer.setSize(w, h, false); composer?.setPixelRatio(pixelRatio); composer?.setSize(w, h);
     camera.aspect = w / h;
     if (mode === 'walk' && !move) camera.fov = walkFov();
     camera.updateProjectionMatrix();
@@ -390,15 +486,17 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     invalidate();
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas);
-  let running = true, frameReq = 0, prev = performance.now();
+  let running = true, frameReq = 0, last = 0, slow = 0, samples = 0, prev = performance.now();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); running = false; }, false);
   canvas.addEventListener('webglcontextrestored', () => { running = true; real.capture(2); renderer.shadowMap.needsUpdate = true; invalidate(); }, false);
   // inside, the picture brightens a little in the darker corners, as a photographer or the eye would
-  let lookUntil = 0; const SEE = 0.8, eye = (dt) => real.adapt(camera, plan ? plan.spaceAt(camera.position.x) : 0, inside ? SEE : 0, dt);
+  let lookUntil = 0; const SEE = 0.8, eye = (dt) => real.adapt(camera, plan && camera.position.x > plan.zones[2].x0 ? 1 : 0, inside ? SEE : 0, dt);
+  const draw = () => { real.prepare(camera, inside); if (composer) composer.render(); else renderer.render(scene, camera); }, still = createStill({ renderer, camera, draw });
+  function render() { draw(); still.moved(); }
   function loop(now) {
     frameReq = requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now; // slow devices still walk at real speed (walls are far thicker than one step)
-    if (running && !real.photographed && screen.waiting(now) < 2) { real.work(dirty ? 1 : 2); screen.mark(); } if (!running || !plan) return;
+    if (!running || !plan) return;
     if (lightTween) { const k = Math.min(1, (now - lightTween.start) / lightTween.dur); light = { eve: mix(lightTween.from, lightTween.to, ease(k)) }; applyMood(); if (k === 1) lightTween = null; }
     if (move) { stepMove(now); dirty = true; }
     else if (mode === 'walk') { if (stepWalk(dt, now)) dirty = true; }
@@ -414,8 +512,10 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     }
     if (dirty) lookUntil = now + 2500;
     if (now < lookUntil && eye(dt)) dirty = true;
-    if (!dirty) { screen.rest(now); return; }
-    if (!screen.frame(now)) return; dirty = false; emitLabels();
+    if (!dirty) { last = 0; still.step(); return; }
+    render(); dirty = false; emitLabels();
+    if (composer && last) { samples++; if (now - last > 55) slow++; if (samples >= 30) { if (slow > 18) dropComposer(); samples = 0; slow = 0; } }
+    last = now;
   }
 
   const api = {
@@ -440,8 +540,6 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
       const pos = t.clone().addScaledVector(off, dollHome.dist * 0.5);
       startMove([{ t: 0, p: camera.position.toArray(), l: controls.target.toArray(), f: camera.fov }, { t: 1.8, p: pos.toArray(), l: t.toArray(), f: DOLL_FOV }], { done: () => { controls.target.copy(t); controls.enabled = true; controls.update(); } });
     },
-    /** Stand somewhere at once (walk mode), for pictures and tests. */
-    stand({ x, z, yaw, pitch = 0, f }) { if (mode !== 'walk' || move) return; if (f) { camera.fov = f; camera.updateProjectionMatrix(); } walk.place({ x, z, yaw, pitch }); camera.position.set(walk.x, walk.y, walk.z); look(); emitWalk(); invalidate(); },
     home() { if (mode === 'doll' && !move) { dollHome = fitDoll(); const v = dollHome; startMove([{ t: 0, p: camera.position.toArray(), l: controls.target.toArray(), f: camera.fov }, { t: 1.8, p: v.pos.toArray(), l: v.t.toArray(), f: DOLL_FOV }], { done: () => { setDollCamera(v); controls.enabled = true; swaying = true; } }); } },
     setMood(m, animate = true) { const to = m === 'evening' ? 1 : 0; if (animate && !reducedMotion()) lightTween = { from: light.eve, to, start: performance.now(), dur: 1200 }; else { light = { eve: to }; applyMood(); } },
     get moodName() { return (lightTween ? lightTween.to : light.eve) > 0.5 ? 'evening' : 'day'; },
@@ -451,17 +549,17 @@ export function createHomeViewer(canvas, { quality = defaultQuality(), mood: sta
     get position() { return { x: walk.x, z: walk.z, yaw: walk.yaw, walking: !!walk.glide }; },
     /** Screen position (CSS px, from the canvas' top left) of a world point; null when behind the camera. */
     project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight }; },
-    snapshot() { screen.finish(10); return canvas.toDataURL('image/jpeg', 0.92); },
+    snapshot() { render(); still.finish(8); return canvas.toDataURL('image/jpeg', 0.92); },
     /** Resolves once the light has been worked out (or after 20 s). */
     async settled() { await ready; const t = performance.now(); while (!real.settled && performance.now() - t < 20000) await new Promise((r) => setTimeout(r, 80)); },
     /** For tests: how far the light has got, and how big the scene is. */
-    get stats() { return { pass: real.pass, ...real.counts, ...real.lightAhead(camera, plan.spaceAt(camera.position.x)), iris: renderer.toneMappingExposure, calls: renderer.info.render.calls }; },
+    get stats() { return { pass: real.pass, ...real.counts, ...real.lightAhead(camera, camera.position.x > plan.zones[2].x0 ? 1 : 0), iris: renderer.toneMappingExposure, calls: renderer.info.render.calls }; },
     pause() { running = false; }, resume() { running = true; invalidate(); },
     resize,
     dispose() {
       cancelAnimationFrame(frameReq); ro.disconnect(); controls.dispose(); setGyro(false);
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur);
-      if (palettes) Object.values(palettes).forEach((p) => p.dispose()); screen.dispose(); real.dispose(); renderer.dispose();
+      if (palettes) Object.values(palettes).forEach((p) => p.dispose()); composer?.dispose(); still.dispose(); real.dispose(); renderer.dispose();
     },
   };
   resize();

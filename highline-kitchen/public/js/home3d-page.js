@@ -1,8 +1,8 @@
-// /home3d: the customer's own kitchen, living room and walk-in closet as one apartment in live 3D, and a 360° photo tour of an earlier show home.
-// Designs come from a project link (?p=…), else from this visit's designer session, else the showroom set; ?show=1 always shows the showroom set.
+// /home3d: a photo-real 360° tour of the showroom home, and the customer's own kitchen, living room and walk-in closet as one apartment in live 3D.
+// Designs come from a project link (?p=…), else from this visit's designer session, else the showroom set.
 import { $, $$, waLink } from './common.js';
 import { resolveDesign, summaryLines, encodeProject, decodeProject, projectQuery, excludedIn, TYPE_ORDER } from './designs.js';
-import { homeDesigns, homePlan, PHOTO_HOME } from './3d/homeplan.js';
+import { homeDesigns, homePlan } from './3d/homeplan.js';
 import { webglAvailable } from './kitchen3d.js';
 
 const params = new URLSearchParams(location.search);
@@ -12,7 +12,6 @@ const touch = matchMedia('(pointer: coarse)').matches;
 function customerDesigns() {
   const shared = params.has('p') ? decodeProject(params.get('p')) : null;
   if (shared) return { list: shared, left: excludedIn(params, shared) };
-  if (params.get('show') === '1') return { list: [], left: [] };
   try {
     const saved = JSON.parse(sessionStorage.getItem('hl-project') || 'null');
     const list = (saved?.designs || []).map((x) => resolveDesign(x)).sort((a, b) => (b.type === saved.current) - (a.type === saved.current));
@@ -93,9 +92,7 @@ async function startLive() {
   loading(true);
   const { createHomeViewer } = await import('./home3d.js');
   const labels = new Map();
-  const stepIn = params.get('walk') === '1'; // the link leads straight into a room
   viewer = createHomeViewer($('#c'), {
-    intro: !stepIn,
     onLabels(list) {
       for (const l of list) {
         let b = labels.get(l.id);
@@ -117,8 +114,8 @@ async function startLive() {
       loading(false);
       if (inPhoto()) return;
       if (mood() !== 'day') viewer.setMood(mood());
-      if (stepIn) viewer.enter(params.get('room') || null, { direct: true });
-      else if (params.get('tour') === '1') setTimeout(() => tourBtn.click(), 3200);
+      if (params.get('walk') === '1') setTimeout(() => viewer.enter(params.get('room') || null), 600);
+      else if (params.get('tour') === '1' && params.get('view') === 'live') setTimeout(() => tourBtn.click(), 3200);
     },
   });
   viewer.setDesigns(designs);
@@ -223,7 +220,7 @@ const where = () => (inPhoto() ? photo.tour.position : viewer.position);
 let showroom = null;
 function mapData() {
   if (!inPhoto()) return viewer.mapData();
-  if (!showroom) { const p = homePlan(homeDesigns(Object.values(PHOTO_HOME))); showroom = { ...p.size, zones: p.zones, walls: p.walls, floor: photo.data.floor, points: Object.values(photo.data.points) }; }
+  if (!showroom) { const p = homePlan(homeDesigns([])); showroom = { ...p.size, zones: p.zones, walls: p.walls, floor: photo.data.floor, points: Object.values(photo.data.points) }; }
   return showroom;
 }
 function buildMapBase() {
@@ -272,6 +269,7 @@ if (!gl) {
   $('#nogl').hidden = false; loading(false); $('#bar').hidden = true; $('#dock').classList.add('top'); $('#viewSeg').hidden = true;
 } else {
   if (params.get('mood') === 'evening') $('#moodSeg [data-mood=evening]').click();
-  // the live home comes first: it holds the kitchen on show in the designer. The photo tour is an earlier home, opened by its button or by a link that names a photo
-  show(params.get('view') === 'photo' || params.get('enter') === '1' || params.has('at') ? 'photo' : 'live', true);
+  // someone who arrives with a design wants to see that design first, unless the link names a photo to step into
+  const want = params.get('view') || (params.get('enter') === '1' || params.has('at') ? 'photo' : '');
+  show(want === 'live' || want === 'photo' ? want : mine.length || params.get('walk') === '1' ? 'live' : 'photo', true);
 }

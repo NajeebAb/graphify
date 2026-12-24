@@ -100,7 +100,7 @@
 .h3d-loading { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 10px; background: radial-gradient(ellipse at 50% 40%, #f4f0ea, #ddd6cb); color: var(--ink); transition: opacity .7s var(--ease), visibility .7s; }
 .h3d-loading b { font: 700 1.1rem var(--font-h); }
 .h3d-loading small { color: var(--muted); letter-spacing: .02em; }
-.h3d-loading.done { opacity: 0; visibility: hidden; pointer-events: none; }
+.h3d-loading.done { opacity: 0; visibility: hidden; }
 .h3d-spinner { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(15, 16, 17, .12); border-top-color: var(--red); animation: h3d-spin .9s linear infinite; }
 @keyframes h3d-spin { to { transform: rotate(360deg); } }
 .h3d-nogl { position: absolute; inset: 0; z-index: 7; display: grid; place-content: center; text-align: center; gap: 14px; padding: 24px; background: var(--ink); color: #fff; }
@@ -134,7 +134,6 @@
   .h3d-map { top: 62px; inset-inline-end: 10px; width: 160px; height: 64px; border-radius: 12px; } /* over the ceiling, never over the floor you tap */
   .h3d-rooms { top: 10px; max-width: calc(100% - 20px); }
   .h3d-rooms button { padding: 8px 12px; font-size: .82rem; }
-  .h3d-caption { bottom: calc(9% + 74px); max-width: 88%; } /* above the stop button */
   .h3d-hint { bottom: 140px; font-size: .8rem; white-space: normal; text-align: center; border-radius: 16px; width: max-content; }
   .h3d-dock { bottom: 14px; }
   .h3d-next { width: 100%; max-width: 440px; } .h3d-next a { flex: 1; min-width: 0 !important; padding: 12px 10px; }

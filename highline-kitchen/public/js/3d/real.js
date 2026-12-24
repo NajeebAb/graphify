@@ -7,18 +7,11 @@ import { gather } from './gather.js';
 import { createBaker } from './bake.js';
 import { linear } from './looks.js';
 
-// How light becomes a picture, like a camera does it: deep blacks, straight middle tones, whites that roll off softly instead of turning grey.
-// It takes the place of three.js's AgX curve, so that everything that develops a picture (screen.js) uses it.
-{
-  const key = 'tonemapping_pars_fragment', src = THREE.ShaderChunk[key], from = src.indexOf('vec3 AgXToneMapping('), to = src.indexOf('vec3 NeutralToneMapping(');
-  if (!src.includes('hlFilm') && from > 0 && to > from) THREE.ShaderChunk[key] = src.slice(0, from) + `float hlFilm( float x ) { return 1. - exp( - pow( x * 1.29, 1.24 ) * .77 ); }
-    vec3 AgXToneMapping( vec3 color ) {
-      color = max( color, vec3( 0. ) ) * toneMappingExposure; const vec3 w = vec3( .2126, .7152, .0722 ); float y = dot( color, w );
-      vec3 a = vec3( hlFilm( color.r ), hlFilm( color.g ), hlFilm( color.b ) ), b = min( color * hlFilm( y ) / max( y, 1e-5 ), vec3( 1.2 ) );
-      a = mix( b, a, .65 ); return clamp( mix( vec3( dot( a, w ) ), a, 1.02 ), 0., 1. );
-    }
-    ` + src.slice(to);
-}
+// Film-like response: AgX with a little more contrast and colour, the look the still pictures were made with.
+if (!THREE.ShaderChunk.tonemapping_pars_fragment.includes('hlLook')) THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('color = AgXOutsetMatrix * color;', `{ // hlLook
+		color = pow( max( color, vec3( 0.0 ) ), vec3( 1.22 ) ); float hlY = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ); color = max( vec3( 0.0 ), mix( vec3( hlY ), color, 1.16 ) );
+	}
+	color = AgXOutsetMatrix * color;`);
 
 // ---------------- pictures ----------------
 const pics = new Map(), loader = new THREE.TextureLoader();
@@ -36,7 +29,7 @@ export function strengths({ eve = 0, lamps = 1 }) {
   return { N: [m(1, 0.028), m(1, 0.04), m(1, 0.075)], L: m(0.42, 1) * lamps, sun: Math.max(0, 1 - eve * 1.6), exposure: m(1, 1.02) + (1 - lamps) * 0.25, glow: m(0.55, 1) * lamps };
 }
 
-const METER = 0.1, BRIGHT = 0.4; // how bright a room should look at least, and at most (see opened)
+const METER = 0.1; // how bright a room should look at least (see opened)
 
 // centroid: along a surface's edge the light may not be read from beyond that edge (it would show as bright hairlines)
 const VERT_HEAD = `#include <common>
@@ -52,9 +45,7 @@ const DROP_HEAD = `
   #endif
 `;
 const FRAG_HEAD = `#include <common>
-  uniform sampler2D tN, tL, tFloor; uniform vec3 wN, wL, uLo, uHi, uEye; uniform float uOcc, uFloorOn, uFloorLod, uFloorFine; uniform mat4 mFloor; centroid varying vec2 vLm; centroid varying vec3 vBN, vBL, vWp;`;
-// the sun's shadow is looked up only where the sun can shine at all
-const SUNLIT = THREE.ShaderChunk.lights_fragment_begin.replaceAll('( directLight.visible && receiveShadow )', '( directLight.visible && receiveShadow && directLight.color.r > 0. && dot( geometryNormal, directLight.direction ) > 0. )');
+  uniform sampler2D tN, tL, tFloor; uniform vec3 wN, wL, uLo, uHi, uEye; uniform float uOcc, uFloorOn, uFloorLod; uniform mat4 mFloor; centroid varying vec2 vLm; centroid varying vec3 vBN, vBL, vWp;`;
 const ROOM_REFLECTION = `
   /** What the room looks like in the mirrored direction, seen from this very point. */
   vec3 roomSeen(vec3 viewDir, vec3 n, float rough) {
@@ -67,7 +58,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   const cores = navigator.hardwareConcurrency || 4, threads = Math.max(1, Math.min(high ? 4 : 2, cores - 1)), baker = createBaker({ threads });
   const black = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); black.needsUpdate = true;
   const u = { tN: { value: black }, tL: { value: black }, tFloor: { value: black }, wN: { value: new THREE.Vector3(1, 1, 1) }, wL: { value: new THREE.Vector3(0.5, 0.5, 0.5) }, 
-    uOcc: { value: 1 }, uFloorOn: { value: 0 }, uFloorFine: { value: 0 }, mFloor: { value: new THREE.Matrix4() }, uT: { value: 99 }, uGlow: { value: 1 }, uSky: { value: new THREE.Vector3(1, 1, 1) }, tSky: { value: null }, uCalm: { value: 1 } };
+    uOcc: { value: 1 }, uFloorOn: { value: 0 }, mFloor: { value: new THREE.Matrix4() }, uT: { value: 99 }, uGlow: { value: 1 }, uSky: { value: new THREE.Vector3(1, 1, 1) }, tSky: { value: null }, uCalm: { value: 1 } };
   const sun = new THREE.DirectionalLight('#ffffff', 0); sun.castShadow = true; sun.shadow.mapSize.setScalar(high ? 2048 : 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; scene.add(sun, sun.target);
 
   // ---- the room's reflection, kept as daylight and lamp light, mixed to the present mood ----
@@ -87,34 +78,27 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     const s = new THREE.Scene(); s.background = new THREE.Color(0.5, 0.5, 0.5); cube.update(renderer, s); sp.n = pmrem.fromCubemap(cubeT.texture); sp.l = pmrem.fromCubemap(cubeT.texture);
     sp.env = sp.n.clone(); sp.env.texture.mapping = THREE.CubeUVReflectionMapping; sp.env.texture.name = 'room'; mixEnv([sp]);
   }
-  /** Runs fn with the room lit for its photograph: by daylight alone ('n') or by its lamps alone ('l'), nothing cut away. */
-  function posed(k, fn) {
-    const n = k === 'n' ? 1 : 0, keep = [u.wN, u.wL, u.uSky].map((x) => x.value.clone()), one = [u.uGlow, u.uFloorOn, u.uT, u.uCalm], old = one.map((x) => x.value), vis = glassGroup.visible, tone = renderer.toneMapping, bright = sun.intensity;
-    const off = group.children.filter((m) => m.visible === cutaway(m)); off.forEach((m) => (m.visible = !m.visible)); glassGroup.visible = false; renderer.toneMapping = THREE.NoToneMapping; sun.intensity = 0;
-    u.wN.value.setScalar(n * gain[0]); u.wL.value.setScalar((1 - n) * gain[1]); u.uSky.value.setScalar(n * 2.4); u.uGlow.value = 1 - n; u.uFloorOn.value = 0; u.uT.value = 99; u.uCalm.value = 0.25;
-    fn(); off.forEach((m) => (m.visible = !m.visible)); glassGroup.visible = vis; renderer.toneMapping = tone; sun.intensity = bright; one.forEach((x, i) => (x.value = old[i])); [u.wN, u.wL, u.uSky].forEach((x, i) => x.value.copy(keep[i]));
+  /** Photographs the finished room (each closed room of a home) from its middle, once by daylight and once by lamp light. */
+  function capture(rounds = 1) {
+    if (!group) return; const keep = { ...light }, vis = glassGroup.visible, tone = renderer.toneMapping, floorOn = u.uFloorOn.value, T = u.uT.value; u.uFloorOn.value = 0; u.uT.value = 99; u.uCalm.value = 0.25; glassGroup.visible = false; renderer.toneMapping = THREE.NoToneMapping;
+    const off = group.children.filter((m) => m.visible === cutaway(m)); off.forEach((m) => (m.visible = !m.visible)); // the whole room, also while a wall is cut away on screen
+    for (let i = 0; i < rounds; i++) for (const k of ['n', 'l']) {
+      const n = k === 'n' ? 1 : 0; u.wN.value.setScalar(n * gain[0]); u.wL.value.setScalar((1 - n) * gain[1]); u.uSky.value.setScalar(n * 2.4); u.uGlow.value = 1 - n; sun.intensity = 0;
+      for (const sp of spaces.slice(0, used)) { cube.position.copy(sp.u.uEye.value); cube.update(renderer, scene); sp[k] = pmrem.fromCubemap(cubeT.texture, sp[k]); }
+      if (!n) { light = keep; mixEnv(spaces.slice(0, used)); }
+    }
+    off.forEach((m) => (m.visible = !m.visible)); u.uCalm.value = 1; glassGroup.visible = vis; renderer.toneMapping = tone; u.uFloorOn.value = floorOn; u.uT.value = T; setLight(keep);
   }
-  /** Photographs the finished room (each closed room of a home) from its middle, once by daylight and once by lamp light: a list of small steps. */
-  function photograph() {
-    const steps = [], all = spaces.slice(0, used);
-    for (const k of ['n', 'l']) for (const sp of all) { for (let f = 0; f < 6; f++) steps.push(() => posed(k, () => { cube.position.copy(sp.u.uEye.value); cube.updateMatrixWorld(true); const old = renderer.getRenderTarget(); renderer.setRenderTarget(cubeT, f); renderer.render(scene, cube.children[f]); renderer.setRenderTarget(old); })); steps.push(() => { sp[k] = pmrem.fromCubemap(cubeT.texture, sp[k]); }); }
-    steps.push(() => { mixEnv(all); onChange(); }); return steps;
-  }
-  let photo = [];
-  function capture(rounds = 1) { photo = []; if (group) for (let i = 0; i < rounds; i++) photograph().forEach((step) => step()); }
-  /** The same, spread over the coming frames so that a moving view does not stutter. */
-  const captureSoon = () => { photo = group ? photograph() : []; };
-  function work(steps = 2) { while (photo.length && steps-- > 0) photo.shift()(); }
   /** Parts shown only while a wall is cut away: the low stubs that stand in for it. */
   const cutaway = (m) => !!m.userData.tag?.startsWith('stub');
 
   // ---- exact mirror image under a polished floor ----
-  const mirrorT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), FINE = high ? 0.4 : 0.5, mirrorCam = new THREE.PerspectiveCamera(), up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), rot = new THREE.Matrix4();
-  u.tFloor.value = mirrorT.texture; u.uFloorFine.value = Math.log2(FINE / 0.625); // drawn small, as the floor blurs it anyway; the same size while moving and when still, so it never jumps
+  const mirrorT = high ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null, mirrorCam = new THREE.PerspectiveCamera(), up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), rot = new THREE.Matrix4();
+  if (mirrorT) u.tFloor.value = mirrorT.texture;
   const FLIP = (v) => { v.y = -v.y; return v; };
   function floorMirror(camera, on = true) {
-    if (!on || !floors.length || camera.position.y < 0.05) { u.uFloorOn.value = 0; return; }
-    renderer.getSize(size); const w = Math.max(4, Math.round(size.x * FINE)), h = Math.max(4, Math.round(size.y * FINE)); if (mirrorT.width !== w || mirrorT.height !== h) mirrorT.setSize(w, h);
+    if (!on || !mirrorT || !floors.length || camera.position.y < 0.05) { u.uFloorOn.value = 0; return; }
+    renderer.getDrawingBufferSize(size); const w = Math.max(4, size.x >> 1), h = Math.max(4, size.y >> 1); if (mirrorT.width !== w || mirrorT.height !== h) mirrorT.setSize(w, h);
     camera.updateMatrixWorld(); rot.extractRotation(camera.matrixWorld); tmp.set(0, 0, -1).applyMatrix4(rot).add(camera.position);
     mirrorCam.position.copy(FLIP(tmp2.copy(camera.position))); mirrorCam.up.copy(FLIP(up.set(0, 1, 0).applyMatrix4(rot))); mirrorCam.lookAt(FLIP(tmp)); mirrorCam.updateMatrixWorld(); mirrorCam.projectionMatrix.copy(camera.projectionMatrix); mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     u.mFloor.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
@@ -132,22 +116,22 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     const m = new THREE.MeshStandardMaterial({ roughness: l.ro, metalness: l.me || 0, side: l.both ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide, envMap: sp.env.texture }), waits = [];
     m.color.setRGB(...(l.c ? linear(l.c) : [1, 1, 1]));
     if (l.t) { const p = picture(l.t, l.cloth ? 'data' : 'colour'); m.map = p.tex; waits.push(p.done); }
-    if (l.hs && (high || /^(floor|panel)/.test(l.h || ''))) { const p = l.h ? picture(l.h, 'data') : picture(l.t, 'data'); m.bumpMap = p.tex; m.bumpScale = l.hs * 6; waits.push(p.done); }
+    if (high && l.hs) { const p = l.h ? picture(l.h, 'data') : picture(l.t, 'data'); m.bumpMap = p.tex; m.bumpScale = l.hs * 6; waits.push(p.done); }
     if (l.cut) m.alphaTest = l.cut;
-    const floor = !!l.floor, cloth = !!l.cloth; m.defines = { ...m.defines, ...(drop ? { DROP: 1 } : {}), ...(floor ? { FLOOR: 1 } : {}), ...(cloth ? { CLOTH: 1 } : {}) };
+    const floor = !!l.floor && high, cloth = !!l.cloth; m.defines = { ...m.defines, ...(drop ? { DROP: 1 } : {}), ...(floor ? { FLOOR: 1 } : {}), ...(cloth ? { CLOTH: 1 } : {}) };
     patch(m, (s) => {
       Object.assign(s.uniforms, sp.u, { uFloorLod: { value: lodOf(l) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD + DROP_HEAD).replace('#include <begin_vertex>', `vec3 transformed = position; vLm = aLm; vBN = aN; vBL = aL; vWp = position;${DROP}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>' + ROOM_REFLECTION)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 hv = normalize(vViewPosition); float hd = dot(normal, hv); if (hd < .04) normal = normalize(normal + hv * (.04 - hd)); }')
-        .replace('#include <lights_fragment_begin>', SUNLIT).replace('#include <map_fragment>', cloth ? 'diffuseColor.rgb *= .32 + 1.36 * texture2D(map, vMapUv).r;' : '#include <map_fragment>')
+        .replace('#include <map_fragment>', cloth ? 'diffuseColor.rgb *= .32 + 1.36 * texture2D(map, vMapUv).r;' : '#include <map_fragment>')
         .replace('#include <lights_fragment_maps>', `
           vec3 bN = vLm.x >= 0. ? texture2D(tN, vLm).rgb : vBN, bL = vLm.x >= 0. ? texture2D(tL, vLm).rgb : vBL, baked = max(bN, 0.) * wN + max(bL, 0.) * wL;
           irradiance += baked * PI;
           vec3 seen = roomSeen(geometryViewDir, geometryNormal, material.roughness);
           seen *= clamp(dot(baked, vec3(.3333)) * uOcc, .08, 1.);
           #ifdef FLOOR
-            { vec4 q = mFloor * vec4(vWp, 1.); vec2 p = q.xy / q.w + (geometryNormal - normalize(vNormal)).xy * .05; float d = max(0., uFloorLod + uFloorFine); vec2 e = exp2(d) * .5 / vec2(textureSize(tFloor, 0));
+            { vec4 q = mFloor * vec4(vWp, 1.); vec2 p = q.xy / q.w + (geometryNormal - normalize(vNormal)).xy * .05; float d = uFloorLod; vec2 e = exp2(d) * .5 / vec2(textureSize(tFloor, 0));
               vec3 f = (textureLod(tFloor, p + e, d).rgb + textureLod(tFloor, p - e, d).rgb + textureLod(tFloor, p + vec2(e.x, -e.y), d).rgb + textureLod(tFloor, p + vec2(-e.x, e.y), d).rgb) * .25; seen = mix(seen, f, uFloorOn); }
           #endif
           radiance += seen;`)
@@ -160,9 +144,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   function plain(l, kind, drop, space = 0) {
     const sp = spaceAt(space), key = kind + JSON.stringify(l) + drop + space; if (surfaces.has(key)) return surfaces.get(key); let m, waits = [];
     const vertexShader = `${DROP_HEAD} varying vec3 vWp, vNo; void main() { vec3 transformed = position; ${DROP} vWp = transformed; vNo = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.); }`, end = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', defines = drop ? { DROP: 1 } : {};
-    if (l.frost) m = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader, // daylight behind frosted glass, a little brighter towards its middle
-      fragmentShader: `uniform vec3 uSky; varying vec3 vWp, vNo; void main() { float k = abs(dot(normalize(vNo), normalize(cameraPosition - vWp))); gl_FragColor = vec4(uSky * vec3(.78, .87, .98) * (.72 + .28 * k) * 2.1, 1.); ${end} }` });
-    else if (l.sky) {
+    if (l.sky) {
       const p = picture(high ? 'garden-band' : 'garden', 'colour'); p.tex.wrapT = THREE.ClampToEdgeWrapping; p.tex.generateMipmaps = false; p.tex.minFilter = THREE.LinearFilter; p.tex.anisotropy = 1; u.tSky.value = p.tex; waits.push(p.done);
       m = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader, fragmentShader: `uniform sampler2D tSky; uniform vec3 uSky; uniform float uCalm; varying vec3 vWp, vNo; void main() { vec3 d = normalize(vWp - cameraPosition); vec2 p = vec2(atan(d.z, d.x) * .15915494 + .62, asin(clamp(d.y, -1., 1.)) * .31830989 * ${high ? '2.' : '1.'} + .5);
         vec3 c = textureLod(tSky, p, 0.).rgb; c = mix(vec3(dot(c, vec3(.3, .55, .15)) * 1.25), c, uCalm); gl_FragColor = vec4(c * uSky * 6.2, 1.); ${end} }` });
@@ -179,8 +161,8 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
       patch(m, (s) => {
         Object.assign(s.uniforms, sp.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;' + DROP_HEAD).replace('#include <begin_vertex>', `vec3 transformed = position; vWp = position;${DROP}`);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLo, uHi, uEye; varying vec3 vWp;').replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>' + ROOM_REFLECTION).replace('#include <lights_fragment_maps>', 'radiance += min(roomSeen(geometryViewDir, geometryNormal, .03), vec3(2.2));')
-          .replace('#include <opaque_fragment>', `gl_FragColor = vec4(outgoingLight * ${l.dim ? '.7' : '1.6'}, ${(l.dim || 0.035).toFixed(3)} + .5 * pow(1. - saturate(abs(dot(geometryNormal, geometryViewDir))), 5.));`).replace('#include <premultiplied_alpha_fragment>', '');
-      }, 'hlglass' + drop + (l.dim || ''));
+          .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight * 1.6, .035 + .5 * pow(1. - saturate(abs(dot(geometryNormal, geometryViewDir))), 5.));').replace('#include <premultiplied_alpha_fragment>', '');
+      }, 'hlglass' + drop);
     }
     const rec = { m, waits: Promise.all(waits) }; surfaces.set(key, rec); return rec;
   }
@@ -190,15 +172,15 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   spaceAt(0);
   function setLight(x) {
     light = { ...x }; const w = strengths(light); u.wN.value.set(...w.N).multiplyScalar(gain[0]); u.wL.value.setScalar(w.L * gain[1]); u.uGlow.value = w.glow; u.uSky.value.set(...w.N);
-    u.uOcc.value = 2.4 / Math.max(0.02, level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L); sun.intensity = sunMax * w.sun; base = w.exposure * tone * (metered ? opened(w) : 1); renderer.toneMappingExposure = base * iris; mixEnv(); onChange();
+    u.uOcc.value = 2.4 / Math.max(0.02, level[0] * (w.N[0] + w.N[1] + w.N[2]) / 3 + level[1] * w.L); sun.intensity = sunMax * w.sun; base = w.exposure * (metered ? opened(w) : 1); renderer.toneMappingExposure = base * iris; mixEnv(); onChange();
   }
-  /** Like a photographer's meter: how bright the whole room looks, its colours included, and how far to open up for a dark one or close down for one all in white. A room in between stays as it is. */
+  /** Like a photographer's meter: how bright the whole room looks, its colours included, and how far to open up for a dark one. A room that is bright enough stays as it is. */
   function roomBrightness(w) {
     const sc = result?.sc, full = result?.full; if (!sc || !full || !full.length) return 0; const { points, size } = metering(sc), kN = w.N[1] * gain[0], kL = w.L * gain[1]; let sum = 0, all = 0;
     for (let k = 0; k < points.length; k++) { const i = points[k], v = full[i * 6 + 1] * kN + full[i * 6 + 4] * kL; if (v > 0) sum += Math.sqrt(v * shadeOf(sc)[i]) * size[k]; all += size[k]; }
     return all ? (sum / all) ** 2 : 0;
   }
-  const opened = (w) => { const seen = roomBrightness(light.lamps < 1 ? { ...w, L: strengths({ ...light, lamps: 1 }).L } : w); return !seen ? 1 : seen > BRIGHT ? Math.max(0.7, (BRIGHT / seen) ** 0.5) : Math.min(4, Math.max(1, (METER / seen) ** 0.5)); };
+  const opened = (w) => { const seen = roomBrightness(light.lamps < 1 ? { ...w, L: strengths({ ...light, lamps: 1 }).L } : w); return seen ? Math.min(4, Math.max(1, (METER / seen) ** 0.5)) : 1; };
   /** How much light the surface at each measured point gives back (0-1). */
   const shades = new WeakMap(), shadeOf = (sc) => {
     let a = shades.get(sc); if (a) return a; shades.set(sc, a = new Float32Array(sc.phase.length)); const lum = (c, i) => 0.2126 * c[i] + 0.7152 * c[i + 1] + 0.0722 * c[i + 2];
@@ -226,10 +208,10 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
   let base = 1, iris = 1;
   /** The eye getting used to a darker or brighter corner, and opening up further for dark colours. want: the light it likes to see (0: no change). Returns whether the picture changed. */
   function adapt(camera, space, want, dt) {
-    const { light: seen, back } = want ? lightAhead(camera, space) : { light: 0 }, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) * Math.min(1.5, Math.max(1, (0.18 / back) ** 0.5)) * (tones[space] || 1) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
+    const { light: seen, back } = want ? lightAhead(camera, space) : { light: 0 }, to = seen ? Math.min(1.35, Math.max(0.95, (want / seen) ** 0.6)) * Math.min(1.5, Math.max(1, (0.18 / back) ** 0.5)) : 1, next = iris + (to - iris) * (1 - Math.exp(-dt / 0.45)); if (Math.abs(next - iris) < 0.002) return false;
     iris = next; renderer.toneMappingExposure = base * iris; return true;
   }
-  let tones = [], metered = false, tone = 1, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
+  let metered = false, level = [1, 0.5]; // usual brightness of the room by daylight and by lamps: reflections fade in places much darker than that
   /** The light on curved parts, evened out between neighbouring corners. */
   function evenLone(src, { spots, web, probe }) {
     let a = new Float32Array(spots * 6), n = new Float32Array(spots); for (let s = 0; s < spots; s++) for (let k = 0; k < 6; k++) a[s * 6 + k] = src[probe[s] * 6 + k];
@@ -241,7 +223,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
 
   /**
    * Builds the room from a scene made with createPalette(): root holds plain meshes whose materials carry looks.
-   * room: { lo, hi, eye, windows, sun: { dir, c }, spaces?: [{ lo, hi, eye, tone? }] }; spaceOf(mesh) → which space it stands in. Resolves true once it is on show, false when a newer one took over.
+   * room: { lo, hi, eye, windows, sun: { dir, c }, spaces?: [{ lo, hi, eye }] }; spaceOf(mesh) → which space it stands in. Resolves true once it is on show, false when a newer one took over.
    */
   async function mount(root, { room, cell = high ? 0.035 : 0.055, passes = high ? 14 : 8, tagOf = () => '', spaceOf = null, dropOf, first = high ? 2 : 1, wait = 9000, target = null, camera }) {
     const id = ++token, look = (m) => m.userData.look || null, tag = spaceOf ? (o) => `${spaceOf(o)}|${tagOf(o)}` : (o) => `0|${tagOf(o)}`, part = (t) => { const i = t.indexOf('|'); return [+t.slice(0, i), t.slice(i + 1)]; };
@@ -252,29 +234,29 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
       const s = hi.map((x, i) => x - lo[i]), m = new THREE.Mesh(new THREE.BoxGeometry(...s).translate(...lo.map((x, i) => x + s[i] / 2)), unseen); m.castShadow = true; next.add(m); }
     for (const m of [...next.children, ...panes.children]) { m.matrixAutoUpdate = false; m.frustumCulled = false; }
     let h = g.sc.texels * 31 + g.counts.verts; for (let i = 0; i < g.sc.box.length; i += 5) h = (h * 33 + Math.round(g.sc.box[i] * 2000)) | 0; const same = shown && sign === `${h}/${g.sc.atlas}`; sign = `${h}/${g.sc.atlas}`;
-    let ready; const lit = new Promise((r) => (ready = r));
+    let ready; const lit = new Promise((r) => (ready = r)); let captures = 0;
     const onPass = (r) => {
       if (id !== token) return; if (r.pass >= first || r.pass >= r.passes) ready();
-      if (group === next && r === result) { showLight(); if (r.pass === 3 || r.pass === 6 || r.pass >= r.passes) captureSoon(); }
+      if (group === next && r === result) { showLight(); if (r.pass === 3 || r.pass === 6 || r.pass >= r.passes) { capture(captures++ ? 1 : 2); onChange(); } }
     };
     let r = result; if (same && baker.recolour(result, g.sc, passes, onPass)) ready(); else r = baker.start(g.sc, passes, onPass);
     if (camera) { // compile in the background, for the picture on screen and for the reflections, instead of freezing the first frame
-      const all = new THREE.Group(); all.add(...next.children, ...panes.children); const jobs = []; for (const t of [target || null, ...(target ? [] : [cubeT])]) { renderer.setRenderTarget(t); jobs.push(renderer.compileAsync(all, camera, scene)); } renderer.setRenderTarget(null);
+      const all = new THREE.Group(); all.add(...next.children, ...panes.children); const jobs = []; for (const t of target ? [target] : [null, cubeT]) { renderer.setRenderTarget(t); jobs.push(renderer.compileAsync(all, camera, scene)); } renderer.setRenderTarget(null);
       for (const m of [...all.children]) (m.renderOrder ? panes : next).add(m); waits.push(Promise.all(jobs).catch((e) => console.warn('compile', e)));
     }
     await within(Promise.all([lit, ...waits]), wait); if (id !== token) { if (r !== result) r.dispose(); next.children.concat(panes.children).forEach((m) => m.geometry.dispose()); return false; }
     // swap
     const old = group, oldPanes = glassGroup, oldR = result; group = next; glassGroup = panes; floors = under; result = r; shown = g; scene.add(group, glassGroup);
     if (old) { scene.remove(old, oldPanes); [...old.children, ...oldPanes.children].forEach((m) => m.geometry.dispose()); } if (oldR && oldR !== r) oldR.dispose();
-    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; tone = room.exposure || 1; tones = all.map((sp) => sp.tone || 1); all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
+    const all = room.spaces || [room]; used = all.length; metered = !!room.metered; all.forEach(({ lo, hi, eye }, i) => { const sp = spaceAt(i).u; sp.uLo.value.set(...lo); sp.uHi.value.set(...hi); sp.uEye.value.set(...eye); }); hidden.forEach((t) => api.show(t, false));
     if (room.sun) { const d = room.sun.dir, c = [(room.lo[0] + room.hi[0]) / 2, 0.6, (room.lo[2] + room.hi[2]) / 2], R = Math.hypot(room.hi[0] - room.lo[0], room.hi[2] - room.lo[2]) / 2 + 0.6, k = Math.max(...room.sun.c); sun.position.set(c[0] + d[0] * 12, c[1] + d[1] * 12, c[2] + d[2] * 12); sun.target.position.set(...c); sun.target.updateMatrixWorld(); sun.color.setRGB(...room.sun.c.map((x) => x / k)); sunMax = k * Math.PI; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 24 }); sun.shadow.camera.updateProjectionMatrix(); } else sunMax = 0;
-    renderer.shadowMap.needsUpdate = true; if (result.pass || same) showLight(); else setLight(light); if (same) captureSoon(); else capture(2);
+    renderer.shadowMap.needsUpdate = true; if (result.pass || same) showLight(); else setLight(light); capture(same ? 1 : 2);
     return true;
   }
 
   const hidden = new Set();
   const api = {
-    mount, setLight, capture, adapt, lightAhead, get brightness() { return roomBrightness(strengths(light)); }, uniforms: u, get group() { return group; }, get counts() { return shown?.counts; }, get pass() { return result?.pass || 0; }, get settled() { return !baker.busy && !photo.length; }, get photographed() { return !photo.length; }, work,
+    mount, setLight, capture, adapt, lightAhead, get brightness() { return roomBrightness(strengths(light)); }, uniforms: u, get group() { return group; }, get counts() { return shown?.counts; }, get pass() { return result?.pass || 0; }, get settled() { return !baker.busy; },
     /** Before each frame: the floor's mirror image. */
     prepare: floorMirror,
     set clock(t) { u.uT.value = t; }, get clock() { return u.uT.value; },
@@ -282,7 +264,7 @@ export function createReal({ renderer, scene, high = true, onChange = () => {} }
     show(tag, on) { if (on) hidden.delete(tag); else hidden.add(tag); for (const g of [group, glassGroup]) if (g) for (const m of g.children) if (m.userData.tag === tag && m.visible !== on) { m.visible = on; } },
     /** Raises everything whose tag matches out of the floor: k from 0 to 1. */
     rise(tags, k) { for (const g of [group, glassGroup]) if (g) for (const m of g.children) if (tags.test(m.userData.tag || '')) { m.scale.y = k; m.updateMatrix(); } },
-    dispose() { token++; baker.dispose(); surfaces.forEach(({ m }) => m.dispose()); [group, glassGroup].forEach((g) => g?.children.forEach((m) => m.geometry.dispose())); spaces.forEach((sp) => [sp.n, sp.l, sp.env].forEach((t) => t.dispose())); photo = []; [cubeT, mirrorT].forEach((t) => t.dispose()); pmrem.dispose(); quad.geometry.dispose(); mixMat.dispose(); result?.dispose(); },
+    dispose() { token++; baker.dispose(); surfaces.forEach(({ m }) => m.dispose()); [group, glassGroup].forEach((g) => g?.children.forEach((m) => m.geometry.dispose())); spaces.forEach((sp) => [sp.n, sp.l, sp.env].forEach((t) => t.dispose())); [cubeT, mirrorT].forEach((t) => t?.dispose()); pmrem.dispose(); quad.geometry.dispose(); mixMat.dispose(); result?.dispose(); },
   };
   return api;
 }

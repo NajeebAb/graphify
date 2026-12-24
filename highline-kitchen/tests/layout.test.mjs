@@ -112,15 +112,3 @@ test('TV room: window only when the wall leaves space, camera steps back for lon
   const near4 = tvSpec({ tw: 420 }).views.overview.c[2], far = tvSpec({ tw: 520 }).views.overview.c[2];
   assert.ok(far > near4);
 });
-
-test('the grand kitchen has its own size limits and always fits: corners, sink and hob in, table inside the room', () => {
-  assert.equal(clampSize(300, 'wa', 'grand'), 440); assert.equal(clampSize(100, 'wb', 'grand'), 340);
-  assert.equal(clampSize('abc', 'wa', 'grand'), 530); assert.equal(clampSize(999, 'wb', 'grand'), 480);
-  for (const [wa, wb] of [[440, 340], [440, 480], [530, 430], [540, 340], [540, 480]]) {
-    const s = layoutSpec({ layout: 'grand', wa, wb });
-    assert.ok(s.grand, 'has a plan of its own');
-    const { x, z0, z1, end, wide } = s.grand.island;
-    assert.ok(end - z1 > 1.1, `table long enough at ${wa}x${wb}`); assert.ok(z0 > 0.6 + 0.8, `room to walk between the counter and the island at ${wa}x${wb}`);
-    assert.ok(x - wide / 2 > 0.6 && x + wide / 2 < wa / 100 - 0.6, `room beside the island at ${wa}x${wb}`);
-  }
-});

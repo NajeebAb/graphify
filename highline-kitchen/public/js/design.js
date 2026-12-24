@@ -4,7 +4,6 @@ import { CONFIG } from './config.js';
 import { STYLES, LAYOUTS, CABINETS, COUNTERS, FLOORS, WALLS, GLASS, WSTYLES, WLAYOUTS, WFRONTS, WFRAMES, ISLANDS, TVSTYLES, TVWALLS, DISPLAYS, NICHES, TVSIZES, MATS, matOf, resolveDesign, describeDesign,
   TYPE_ORDER, summaryLines, projectTitle, describeOrderDesigns, DESIGN_KEYS, slimDesign, encodeProject, decodeProject, projectQuery, excludedIn } from './designs.js';
 import { drawSummary } from './summary.js';
-import { sizeLimits } from './3d/layout.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const params = new URLSearchParams(location.search);
@@ -17,8 +16,7 @@ const TEXT = {
   tv: { title: 'خصّص وحدة التلفزيون', sub: 'كل تغيير يظهر مباشرة في الصالة', tab2: 'الجدار واللون', cab: 'لون الوحدة والرفوف', what: 'وحدة التلفزيون', mine: 'وحدة التلفزيون', order: 'وحدة تلفزيون', watch: 'شاهد وحدة التلفزيون تتشكّل أمامك...' },
 };
 const txt = () => TEXT[state.design.type] || TEXT.kitchen;
-const FIRST = { style: 'villa' }, asked = Object.fromEntries(ALL_KEYS.filter((k) => params.has(k)).map((k) => [k, params.get(k)])); // with no design in the link the studio opens on the kitchen we really built
-const state = { design: resolveDesign(Object.keys(asked).length ? asked : FIRST), snapshot: '', sending: false };
+const state = { design: resolveDesign(Object.fromEntries(ALL_KEYS.filter((k) => params.has(k)).map((k) => [k, params.get(k)]))), snapshot: '', sending: false };
 const last = {}; // last design of each type, restored when switching back
 const designUrl = (d) => `${location.origin}/design?${new URLSearchParams(KEYS[d.type].map((k) => [k, d[k]]))}`;
 let studio = null;
@@ -63,21 +61,18 @@ const LAYOUT_ICONS = { // tiny plan views (cabinets as blocks)
   l: '<rect x="4" y="6" width="32" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="21" rx="1.5"/>',
   u: '<rect x="4" y="6" width="32" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="21" rx="1.5"/><rect x="29" y="13" width="7" height="14" rx="1.5"/>',
   island: '<rect x="4" y="6" width="32" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="21" rx="1.5"/><rect x="16" y="22" width="16" height="7" rx="1.5"/>',
-  grand: '<rect x="4" y="5" width="32" height="7" rx="1.5"/><rect x="4" y="12" width="7" height="22" rx="1.5"/><rect x="29" y="12" width="7" height="18" rx="1.5"/><rect x="15" y="16" width="10" height="6" rx="1.5"/><rect x="15" y="23" width="10" height="13" rx="1.5"/>',
 };
-/** The grand plan needs a bigger room than the others: going to it or away from it starts from its own usual sizes. */
-const refit = (d) => { const next = resolveDesign(d), was = state.design; return was.type === 'kitchen' && next.type === 'kitchen' && (was.layout === 'grand') !== (next.layout === 'grand') ? resolveDesign({ ...next, wa: undefined, wb: undefined }) : next; };
 function chipGroup(container, items, key, render) {
   for (const [id, item] of Object.entries(items)) {
     const b = render(id, item);
     b.dataset.id = id; b.type = 'button';
-    b.addEventListener('click', () => setDesign(key === 'style' ? refit({ style: id, wa: state.design.wa, wb: state.design.wb })
+    b.addEventListener('click', () => setDesign(key === 'style' ? resolveDesign({ style: id, wa: state.design.wa, wb: state.design.wb })
       : key === 'wstyle' ? resolveDesign({ type: 'wardrobe', wstyle: id, ww: state.design.ww, wd: state.design.wd })
-      : key === 'tvstyle' ? resolveDesign({ type: 'tv', tvstyle: id, tw: state.design.tw }) : refit({ ...state.design, [key]: id })));
+      : key === 'tvstyle' ? resolveDesign({ type: 'tv', tvstyle: id, tw: state.design.tw }) : { ...state.design, [key]: id }));
     container.append(b);
   }
 }
-chipGroup($('#optStyle'), STYLES, 'style', (id, s) => el('button', { className: id === 'villa' ? 'style-card wide' : 'style-card', title: s.descAr },
+chipGroup($('#optStyle'), STYLES, 'style', (id, s) => el('button', { className: 'style-card', title: s.descAr },
   el('img', { src: `/img/designs/${id}.webp`, alt: '', loading: 'lazy', width: 300, height: 200 }), el('span', { textContent: s.nameAr })));
 chipGroup($('#optLayout'), LAYOUTS, 'layout', (id, l) => {
   const b = el('button', { className: 'layout-card', title: l.descAr });
@@ -151,12 +146,11 @@ function syncUI() {
     : tv ? `وحدة تلفزيون • ${TVSTYLES[d.tvstyle].nameAr}` : `${STYLES[d.style].nameAr} • ${LAYOUTS[d.layout].nameAr}`;
   if (w) { $('#sizeW1').value = d.ww; $('#sizeW2').value = d.wd; showWSizes(d.ww, d.wd); $('#rowW2').hidden = d.wlayout === 'wall'; }
   else if (tv) { $('#sizeT').value = d.tw; $('#valT').textContent = fmt(d.tw); }
-  else { for (const [el, k] of [[$('#sizeA'), 'wa'], [$('#sizeB'), 'wb']]) { const { min, max } = sizeLimits(k, d.layout); el.min = min; el.max = max; } $('#sizeA').value = d.wa; $('#sizeB').value = d.wb; showSizes(d.wa, d.wb); $('#rowB').hidden = d.layout === 'straight'; }
+  else { $('#sizeA').value = d.wa; $('#sizeB').value = d.wb; showSizes(d.wa, d.wb); $('#rowB').hidden = d.layout === 'straight'; }
   const tab = $('#tab-2').getAttribute('aria-selected') === 'true' ? 1 : $('#tab-1').getAttribute('aria-selected') === 'true' ? 0 : 2;
   if (NEXT_TEXT[tab]) $('#nextTab').firstChild.textContent = NEXT_TEXT[tab]() + ' ';
   history.replaceState(null, '', designUrl(d).replace(location.origin, ''));
-  moveHint(d.type === 'kitchen' && d.layout === 'grand');
-  $('#homeLink').href = `/home3d?${projectQuery(projectTypes().map(designOf).sort((a, b) => (b === d) - (a === d)), excluded)}&walk=1&room=${{ kitchen: 'kitchen', wardrobe: 'closet', tv: 'living' }[d.type]}`; // the whole home, with every design of this visit: one steps into the room on show
+  $('#homeLink').href = `/home3d?${projectQuery(projectTypes().map(designOf).sort((a, b) => (b === d) - (a === d)), excluded)}`; // the whole home, with every design of this visit
   $('#chosenText').textContent = proj ? `${projectTitle(projectDesigns())}\n${describeOrderDesigns({ designs: projectDesigns() })}` : describeDesign(d);
 }
 // ---------- wall lengths ----------
@@ -181,7 +175,7 @@ $('#sizeT').addEventListener('input', () => {
 $('#typeSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.type === state.design.type) return;
   last[state.design.type] = state.design;
-  setDesign(last[b.dataset.type] || resolveDesign(b.dataset.type === 'kitchen' ? FIRST : { type: b.dataset.type }), false); // switching alone adds nothing to the project
+  setDesign(last[b.dataset.type] || resolveDesign(b.dataset.type === 'kitchen' ? { style: 'modern' } : { type: b.dataset.type }), false); // switching alone adds nothing to the project
   openTab(0);
 });
 let sizeTimer = 0;
@@ -194,12 +188,6 @@ for (const id of ['sizeA', 'sizeB']) {
   });
 }
 
-/** How to move, said once each time it changes: round a corner kitchen, or on foot inside the room that is built all round. */
-function moveHint(roam) {
-  const h = $('#dragHint'); if (h.classList.contains('roam') === roam && h.dataset.said) return; h.dataset.said = '1'; h.classList.toggle('roam', roam);
-  h.textContent = roam ? (matchMedia('(pointer: coarse)').matches ? 'اسحب وتلفّت • المس أي مكان وتمشي له' : 'اسحب وتلفّت • اضغط أي مكان وتمشي له، أو بالأسهم') : 'اسحب للتدوير • قرّب بالعجلة أو بإصبعين';
-  h.style.animation = 'none'; void h.offsetWidth; h.style.animation = '';
-}
 function setDesign(d, touch = true) {
   state.design = resolveDesign(d);
   last[state.design.type] = state.design;

@@ -6,7 +6,6 @@ export const LAYOUTS = {
   l: { nameAr: 'حرف L', descAr: 'جداران متلاصقان — الأكثر طلباً' },
   u: { nameAr: 'حرف U', descAr: 'ثلاث جهات مع بار جلسة' },
   island: { nameAr: 'L مع جزيرة', descAr: 'جزيرة وسطية للجلسات العائلية' },
-  grand: { nameAr: 'U مع طاولة', descAr: 'ثلاث جهات وجزيرة موصولة بطاولة طعام' },
 };
 
 // HighLine's own material lines; `def` is the colour picked when a customer switches line.
@@ -82,7 +81,6 @@ export function lum(id) {
 export const cabName = (id) => { const c = CABINETS[id]; return !c ? '' : c.mat ? `${MATS[c.mat].nameAr} ${c.nameAr} (${c.code})` : c.nameAr; };
 
 export const COUNTERS = {
-  villa: { nameAr: 'رخام بعروق بيج', kind: 'marble', base: '#efebe3', vein: '#a59a86', swatch: 'linear-gradient(125deg,#f2eee7 30%,#b7ab97 38%,#efeae1 46%,#f3efe8 62%,#c4b9a6 68%,#f2eee7 76%)' },
   calacatta: { nameAr: 'رخام كلكتا', kind: 'marble', base: '#f5f2ed', vein: '#a88d62', swatch: 'linear-gradient(135deg,#f6f3ee 40%,#c8b08a 50%,#f6f3ee 60%)' },
   carrara: { nameAr: 'رخام كرارا', kind: 'marble', base: '#eceef0', vein: '#878e96', swatch: 'linear-gradient(135deg,#eef0f2 40%,#9ba1a8 50%,#eef0f2 60%)' },
   marquina: { nameAr: 'رخام أسود', kind: 'marble', base: '#141414', vein: '#dcd8cf', swatch: 'linear-gradient(135deg,#161616 42%,#cfcac0 50%,#161616 58%)' },
@@ -92,7 +90,6 @@ export const COUNTERS = {
 };
 
 export const FLOORS = {
-  beige: { nameAr: 'بورسلان بيج كبير', swatch: 'linear-gradient(135deg,#ddd3c1,#cfc3ae)' },
   marble: { nameAr: 'رخام أبيض فاخر', swatch: 'linear-gradient(135deg,#f3f1ec 45%,#c9c3b8 50%,#f3f1ec 55%)' },
   porcelain: { nameAr: 'بورسلان رمادي', swatch: 'linear-gradient(135deg,#bdbab4,#a9a69f)' },
   herringbone: { nameAr: 'باركيه متعرّج', swatch: 'repeating-linear-gradient(45deg,#b98d5f 0 6px,#a77b4e 6px 7px,#c49a6c 7px 13px,#9c7046 13px 14px)' },
@@ -122,14 +119,7 @@ export const GLASS = {
   full: { nameAr: 'زجاج كامل' },
 };
 
-// upper: 'oak' = wall units (and the island) in timber; plinth: 'front' = plinth in the cabinets' colour
 export const STYLES = {
-  villa: { // copied from a kitchen HighLine built (photos projects/kitchen-6 to 8)
-    nameAr: 'من شغلنا', descAr: 'نسخة 3D من مطبخ نفّذناه: كريمي مع خشب ورخام',
-    door: 'slab', handle: 'flat', handleColor: '#1b1b1b', finish: 'matte', crown: false, led: true, upper: 'oak', plinth: 'front',
-    hood: 'chimney', pendant: 'dome', stool: 'modern', shelves: false,
-    defaults: { layout: 'grand', cabinet: 'cb-u113', counter: 'villa', floor: 'beige', wall: 'warm-white' },
-  },
   modern: {
     nameAr: 'مودرن', descAr: 'أسطح لامعة وخطوط نظيفة ومقابض طولية',
     door: 'slab', handle: 'bar', handleColor: '#b9bcc0', finish: 'gloss', crown: false, led: true,

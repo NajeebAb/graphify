@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { homePlan, HOME, PHOTO_HOME, homeDesigns } from '../public/js/3d/homeplan.js';
+import { homePlan, HOME, homeDesigns } from '../public/js/3d/homeplan.js';
 import { resolveDesign, encodeProject, decodeProject, projectQuery, excludedIn } from '../public/js/designs.js';
 import { sumW } from '../public/js/3d/layout.js';
 import { makeGrid, blockRect, inflate, isFree, nearestFree, findPath, lineFree, moveWithCollision } from '../public/js/3d/nav.js';
@@ -11,7 +11,7 @@ const T = (o = {}) => resolveDesign({ type: 'tv', ...o });
 const runLen = (r) => (r.modules ? sumW(r.modules) : r.units ? sumW(r.units) : sumW(r.parts));
 
 // every combination the designer allows at its extremes
-const KITCHENS = ['straight', 'l', 'u', 'island', 'grand'].flatMap((layout) => [K({ layout, wa: 240, wb: 190 }), K({ layout, wa: 540, wb: 480 })]);
+const KITCHENS = ['straight', 'l', 'u', 'island'].flatMap((layout) => [K({ layout, wa: 240, wb: 190 }), K({ layout, wa: 540, wb: 480 })]);
 const WARDROBES = ['wall', 'l'].flatMap((wlayout) => [W({ wlayout, ww: 180, wd: 180 }), W({ wlayout, ww: 520, wd: 460, island: 'yes' })]);
 const TVS = [T({ tw: 240 }), T({ tw: 520, display: 'both', niche: 'yes' })];
 
@@ -92,8 +92,7 @@ test('homeDesigns fills the rooms the customer has not designed with the showroo
   const all = homeDesigns([T({ tvstyle: 'white' }), W({ wstyle: 'open' }), K({ layout: 'u' })]);
   assert.equal(all.tv.tvstyle, 'white'); assert.equal(all.wardrobe.wstyle, 'open'); assert.equal(all.kitchen.layout, 'u');
   const none = homeDesigns(null);
-  assert.equal(none.kitchen.layout, 'grand', 'without a design of their own, visitors walk through the kitchen we really built');
-  assert.equal(PHOTO_HOME.kitchen.layout, 'island', 'the photographed apartment keeps its own plan (for its map)');
+  assert.equal(none.kitchen.type, 'kitchen'); assert.equal(none.kitchen.layout, 'island', 'the showroom kitchen has an island');
 });
 
 test('a project link round-trips every design and drops junk', () => {

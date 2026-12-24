@@ -1,5 +1,5 @@
 // The photo tour's map: where each 360° photo was rendered from, which photos lead to which, and the detail tags.
-// The rooms are the showroom set (PHOTO_HOME in homeplan.js) with a walnut TV wall. Positions are apartment-plan metres.
+// The rooms are the showroom set (SHOWROOM in homeplan.js) with a walnut TV wall. Positions are apartment-plan metres.
 export const TOUR = {
   eye: 1.52,
   sizes: [{ id: 'xl', w: 6144 }, { id: 'l', w: 4096 }], // the folders each photo is published in and their greatest width, largest first (plus 's', a 1024 preview)

@@ -9,7 +9,6 @@ import { buildWardrobeRun, buildWardrobeIsland, buildWardrobeCentre, buildMirror
 import { buildTvRun } from './tvunit.js';
 import { pendant, linearPendant, floorPlant, smallPlant } from './decor.js';
 import { sofa, armchair, coffeeTables, sideTableLamp, diningSet, rug, curtains, artwork, ceilingPanel, entranceConsole, vanity } from './furnish.js';
-import { furnishGrand, grandLight } from './villa.js';
 import { HOME } from './homeplan.js';
 
 const SKY = [1.98, 2.16, 2.42], SUN = [-0.42, 0.5, 0.8].map((v) => v / Math.hypot(0.42, 0.5, 0.8));
@@ -35,7 +34,7 @@ export function wallPieces(wall, top = HOME.CEIL) {
 const clip = (pieces, lo, hi) => pieces.map((p) => ({ ...p, a0: Math.max(p.a0, lo), a1: Math.min(p.a1, hi) })).filter((p) => p.a1 - p.a0 > 1e-4);
 
 export function buildApartment(plan, pal) {
-  const { W, D } = plan.size, C = HOME.CEIL, grand = plan.zones[0].spec.grand, ceilOf = Object.fromEntries(plan.zones.map((z) => [z.id, z.ceil]));
+  const { W, D } = plan.size, C = HOME.CEIL;
   const g = new THREE.Group();
   const M = (name) => pal.living.mat('sh.' + name), shell = { outside: M('outside'), cut: M('cut'), base: M('base'), trim: M('trim'), door: M('door'), ceiling: pal.living.ceiling };
   const dollHidden = [], outer = [], windows = [];
@@ -47,8 +46,8 @@ export function buildApartment(plan, pal) {
 
   // ---- floors: one per room ----
   for (const z of plan.zones) {
-    const x1 = grand && z.id === 'kitchen' ? plan.zones[1].x0 : z.x1, w = x1 - z.x0; // through the opening in its wall
-    mesh(g, planeGeo(w, D), P[z.id].floorMat(w), (z.x0 + x1) / 2, 0, D / 2, { rot: [-Math.PI / 2, 0, 0] });
+    const w = z.x1 - z.x0;
+    mesh(g, planeGeo(w, D), P[z.id].floorMat(w), (z.x0 + z.x1) / 2, 0, D / 2, { rot: [-Math.PI / 2, 0, 0] });
   }
 
   // ---- walls ----
@@ -67,37 +66,36 @@ export function buildApartment(plan, pal) {
     return mesh(parent, planeGeo(p.a1 - p.a0, p.y1 - p.y0), mat, x, (p.y0 + p.y1) / 2, z, { shadow: false, rot: [0, rotY, 0] });
   };
 
-  /** One wall, full height (up to each room's own ceiling) or as a low stub. */
-  function buildWall(wall, stub, parent) {
-    const high = (zid) => (stub ? STUB : ceilOf[zid]), cap = (ps, top) => { for (const p of ps.filter((q) => q.y1 === top)) placeBox(parent, wall, { ...p, y0: top, y1: top + 0.02 }, wall.t - 0.004, wall.at, shell.cut, { shadow: false }); }; // dark caps on the cut wall tops
+  function buildWall(wall, top, parent, { caps = true, skirting = true } = {}) {
+    const pieces = wallPieces(wall, top);
     if (wall.normal) {
-      const [nx, nz] = wall.normal, n = wall.axis === 'x' ? nz : nx, bands = []; // n: outward sign along the normal axis; bands: stretches of one height
-      for (const [lo, hi, zid] of paintRanges(wall)) {
-        const top = high(zid), last = bands[bands.length - 1]; if (last?.top === top) last.hi = hi; else bands.push({ lo, hi, top });
-        for (const p of clip(wallPieces(wall, top), lo, hi)) {
-          placeBox(parent, wall, p, wall.t, wall.at, P[zid].wall); if (!stub && p.y0 === 0) placeBox(parent, wall, { ...p, y1: SKIRT }, 0.012, wall.at - n * (wall.t / 2 + 0.006), P[zid].skirting, { shadow: false });
-        }
-      }
+      const [nx, nz] = wall.normal, n = wall.axis === 'x' ? nz : nx; // outward sign along the normal axis
+      for (const [lo, hi, zid] of paintRanges(wall)) for (const p of clip(pieces, lo, hi)) placeBox(parent, wall, p, wall.t, wall.at, P[zid].wall);
       // outside skin, each piece a little larger than its part of the wall: it also closes the hairline joints between the parts
-      const o = 0.004; for (const { lo, hi, top } of bands) { const ps = clip(wallPieces(wall, top), lo, hi); for (const p of ps) placePlane(parent, wall, { a0: p.a0 - o, a1: p.a1 + o, y0: Math.max(0, p.y0 - o), y1: p.y1 === top ? top : p.y1 + o }, wall.at + n * (wall.t / 2 + 0.001), n, shell.outside); cap(ps, top); }
-    } else { // between two rooms: two halves, each in its room's paint and with the openings of its side
-      const half = wall.t / 2, top = Math.max(...wall.sides.map(high));
-      wall.sides.forEach((zid, i) => {
-        const s = i ? 1 : -1, ps = wallPieces({ ...wall, openings: wall.openings.filter((o) => !o.side || o.side === zid) }, top);
-        for (const p of ps) { placeBox(parent, wall, p, half, wall.at + s * half / 2, P[zid].wall); if (p.y0 === 0) placeBox(parent, wall, { ...p, y1: SKIRT }, 0.012, wall.at + s * (half + 0.006), P[zid].skirting, { shadow: false }); }
-        if (i) cap(ps, top);
-      });
+      const o = 0.004; for (const p of pieces) placePlane(parent, wall, { a0: p.a0 - o, a1: p.a1 + o, y0: Math.max(0, p.y0 - o), y1: p.y1 === top ? top : p.y1 + o }, wall.at + n * (wall.t / 2 + 0.001), n, shell.outside);
+      if (skirting) for (const [lo, hi, zid] of paintRanges(wall)) for (const p of clip(pieces.filter((q) => q.y0 === 0), lo, hi)) {
+        const inner = wall.at - n * (wall.t / 2 + 0.006);
+        placeBox(parent, wall, { ...p, y1: SKIRT }, 0.012, inner, P[zid].skirting, { shadow: false });
+      }
+    } else { // partition: a living-room half and a closet half, each in its room's paint
+      const half = wall.t / 2;
+      for (const [s, zid] of [[-1, 'living'], [1, 'closet']]) {
+        for (const p of pieces) placeBox(parent, wall, p, half, wall.at + s * half / 2, P[zid].wall);
+        if (skirting) for (const p of pieces.filter((q) => q.y0 === 0)) placeBox(parent, wall, { ...p, y1: SKIRT }, 0.012, wall.at + s * (half + 0.006), P[zid].skirting, { shadow: false });
+      }
     }
+    // dark caps on the cut wall tops, wherever the wall reaches its full height
+    if (caps) for (const p of pieces.filter((q) => q.y1 === top)) placeBox(parent, wall, { ...p, y0: top, y1: top + 0.02 }, wall.t - 0.004, wall.at, shell.cut, { shadow: false });
   }
 
   const wallGroup = {};
   for (const wall of plan.walls) {
     const full = new THREE.Group(); full.name = 'wall-' + wall.id; wallGroup[wall.id] = full;
-    buildWall(wall, false, full);
+    buildWall(wall, C, full);
     g.add(full);
     if (wall.normal) {
       const stub = new THREE.Group(); stub.name = 'stub-' + wall.id; stub.visible = false;
-      buildWall(wall, true, stub);
+      buildWall(wall, STUB, stub);
       g.add(stub);
       outer.push({ id: wall.id, axis: wall.axis, at: wall.at, normal: wall.normal, full, stub });
     }
@@ -105,7 +103,6 @@ export function buildApartment(plan, pal) {
       if (o.kind === 'window') buildWindow(wall, o, full);
       else if (o.kind === 'door') buildDoor(wall, o, full, true);
       else if (o.kind === 'entrance') buildDoor(wall, o, full, false);
-      else if (o.kind === 'opening') buildDoor(wall, o, full, null);
     }
   }
 
@@ -127,7 +124,6 @@ export function buildApartment(plan, pal) {
     if (zone.id === 'kitchen' && wall.id === 'back') for (const dx of [-0.25, 0, 0.25]) smallPlant(parent, P.kitchen, c + dx, y0 + 0.025, 0.03, 11 + dx * 10);
   }
 
-  /** open: true = its leaf stands open, false = the closed entrance, null = a cased opening without a door. */
   function buildDoor(wall, o, parent, open) {
     const w = o.to - o.from, h = o.y1, c = (o.from + o.to) / 2, at = wall.at, t = wall.t, aw = 0.07, ad = 0.018;
     // architraves on both faces
@@ -139,7 +135,6 @@ export function buildApartment(plan, pal) {
     // jambs lining the opening
     const J = (bw, bh, bd, x, y) => (wall.axis === 'x' ? box(parent, bw, bh, bd, shell.trim, x, y, at) : box(parent, bd, bh, bw, shell.trim, at, y, x));
     J(0.02, h, t, o.from + 0.01, h / 2); J(0.02, h, t, o.to - 0.01, h / 2); J(w, 0.02, t, c, h - 0.01);
-    if (open === null) return rbox(parent, 0.02, 0.008, w, P.living.brushed, at + t / 2 - 0.01, 0, c, {}, 0.002); // the kitchen's floor runs through; a thin strip where the next one begins
     if (wall.axis === 'x') rbox(parent, w, 0.012, t + 0.01, P.living.brushed, c, 0, at, {}, 0.002); else rbox(parent, t + 0.01, 0.012, w, P.living.brushed, at, 0, c, {}, 0.002); // threshold between the two floors
     const lw = w - 0.03, lh = h - 0.02, lt = 0.042;
     if (open) { // swung 90° into the closet, against the front wall side
@@ -159,8 +154,7 @@ export function buildApartment(plan, pal) {
   const over = new THREE.Group(); over.name = 'ceilings'; g.add(over); dollHidden.push(over);
   for (const z of plan.zones) {
     const w = z.x1 - z.x0, Pz = P[z.id];
-    mesh(over, planeGeo(w, D), shell.ceiling, (z.x0 + z.x1) / 2, z.ceil, D / 2, { rot: [Math.PI / 2, 0, 0] });
-    if (z.spec.grand) continue; // it has its own lights
+    mesh(over, planeGeo(w, D), shell.ceiling, (z.x0 + z.x1) / 2, C, D / 2, { rot: [Math.PI / 2, 0, 0] });
     for (const fx of [0.2, 0.5, 0.8]) for (const lz of [1.5, 3.2, 4.9]) {
       const x = z.x0 + w * fx, F = -0.001;
       mesh(over, circleGeo(0.045, 24), Pz.spot, x, C + F, lz, { shadow: false, rot: [Math.PI / 2, 0, 0] }); mesh(over, torGeo(0.05, 0.005, 5, 24), Pz.spotRing, x, C - 0.002, lz, { shadow: false, rot: [Math.PI / 2, 0, 0] });
@@ -195,7 +189,6 @@ export function buildApartment(plan, pal) {
       else for (let i = 0; i < 3; i++) { const [px, pz] = at((i + 0.5) / 3); pendant(zg, Pz, type, px, pz, H.ceil); }
     }
     if (spec.plant) floorPlant(zg, Pz, spec.plant[0], spec.plant[1]);
-    if (spec.grand) furnishGrand(Pz, spec.grand, zg, over);
   }
   // ---- furnishing: the living room, a dining table in front of the kitchen, the closet's dressing corner ----
   const [kz, lz, cz] = plan.zones, zg = (id) => g.getObjectByName('room-' + id);
@@ -211,9 +204,10 @@ export function buildApartment(plan, pal) {
     artwork(L, Pl, { x: wIn - 0.002, y: 1.62, z: s.z - 1.4, w: 1.5, h: 1.05, rotY: -Math.PI / 2, pic: 0, frame: 'oak' });
     ceilingPanel(over, Pl, { x: lz.ox + s.x, z: s.z - 1.35, w: 3.3, d: 2.4 });
   }
-  { // dining for six in front of the kitchen, on its own rug, with art beside it (the grand kitchen has its own table)
+  { // dining for six in front of the kitchen, on its own rug, with art beside it
     const K = zg('kitchen'), Pk = P.kitchen, dz = D - 1.75;
-    if (!grand) { rug(K, Pk, { x: 2.75, z: dz, w: 3.1, d: 2.4, kind: 'dining' }); diningSet(K, Pk, { x: 2.75, z: dz }); }
+    rug(K, Pk, { x: 2.75, z: dz, w: 3.1, d: 2.4, kind: 'dining' });
+    diningSet(K, Pk, { x: 2.75, z: dz });
     artwork(wallGroup.left, Pk, { x: 0.002, y: 1.62, z: Math.max(5.2, D - 1.75), w: 1.0, h: 1.0, rotY: Math.PI / 2, pic: 1, frame: 'black' });
   }
   { // closet: a dressing table with a lit mirror, art, a lit panel over the island
@@ -222,9 +216,9 @@ export function buildApartment(plan, pal) {
     artwork(wallGroup.right, Pc, { x: W - 0.002, y: 1.62, z: 2.3, w: 0.8, h: 0.8, rotY: -Math.PI / 2, pic: 2, frame: 'brass' });
     ceilingPanel(over, Pc, isl ? { x: cz.ox + isl.x, z: isl.z, w: Math.max(2.2, isl.len + 1.0), d: 1.8 } : { x: cz.ox + mid.x, z: mid.z, w: Math.max(2.2, mid.len + 1.0), d: 1.8 });
   }
-  { // entrance: console with a round mirror (where the living room has no window of its own) and a runner
+  { // entrance: console with a round mirror and a runner
     const ent = plan.walls.find((w) => w.id === 'front').openings.find((o) => o.kind === 'entrance');
-    if (!grand) entranceConsole(g, wallGroup.front, P.living, { x: ent.from - 0.95, z: D - 0.2, wallAt: D, facing: -1 });
+    entranceConsole(g, wallGroup.front, P.living, { x: ent.from - 0.95, z: D - 0.2, wallAt: D, facing: -1 });
     rug(g, P.living, { x: (ent.from + ent.to) / 2, z: D - 0.95, w: 1.0, d: 1.5, kind: 'runner' });
   }
   // curtains on every window but the kitchen sink window
@@ -234,7 +228,6 @@ export function buildApartment(plan, pal) {
     if (wall.id === 'back' && zone.id === 'kitchen') continue;
     // a drape gets the free wall beside the window, up to half a metre: fitted units on the back wall may leave less
     let lo = zone.x0, hi = zone.x1; if (wall.id === 'back') for (const run of zone.spec.runs) { const b = new THREE.Box3().setFromObject(runGroups.get(run)); if (b.min.z > 0.3) continue; if (b.max.x < (o.from + o.to) / 2) lo = Math.max(lo, b.max.x); else if (b.min.x > (o.from + o.to) / 2) hi = Math.min(hi, b.min.x); }
-    for (const q of wall.openings) if (q !== o && q.kind === 'window') { if (q.from >= o.to) hi = Math.min(hi, (o.to + q.from) / 2); else lo = Math.max(lo, (q.to + o.from) / 2); } // two windows share the wall between them
     curtains(wallGroup[wall.id], P[zone.id], { from: o.from, to: o.to, at: wall.id === 'back' ? 0 : D, facing: wall.id === 'back' ? 1 : -1, lo: lo + 0.02, hi: hi - 0.02 });
   }
 
@@ -245,12 +238,8 @@ export function buildApartment(plan, pal) {
   // ---- what the renderer has to know: which parts can be hidden, the closed rooms, the daylight ----
   g.updateMatrixWorld(true);
   const wallTag = (o) => { for (let p = o; p && p !== g; p = p.parent) { if (/^(wall|stub)-/.test(p.name)) return p.name; if (p.name === 'garden' || p.name === 'ceilings') return 'inside'; } return ''; };
-  const mid = new THREE.Vector3(), spaceOf = (o) => { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); return plan.spaceAt(o.geometry.boundingBox.getCenter(mid).applyMatrix4(o.matrixWorld).x); };
-  // the closed rooms: whatever lies between two inner walls
-  const inner = plan.walls.filter((w) => !w.normal).sort((a, b) => a.at - b.at), eyes = grand ? [[grand.W / 2, 1.42, 3.7], [plan.zones[1].x0 + 2.6, 1.5, 3.9]] : [[5.7, 1.5, 3.9]]; eyes.push([(inner[inner.length - 1].at + W) / 2 + 0.2, 1.6, 4.1]);
-  const spaces = eyes.map((eye, i) => { const a = inner[i - 1], b = inner[i], x0 = a ? a.at + a.t / 2 : 0, x1 = b ? b.at - b.t / 2 : W; return { lo: [x0, 0, 0], hi: [x1, grand && !i ? grand.C : C, D], eye, tone: grand && !i ? 0.8 : 1 }; }); // white cabinets and white stone: the eye closes a little, as in the designer
-  if (grand) windows.push(grandLight(grand).windows.at(-1)); // the frosted window over its sink
-  // (with a white marble table and a pale sofa in front of the windows the sheers have to hold back more of the sun)
-  const room = { lo: [0, 0, 0], hi: [W, Math.max(...plan.zones.map((z) => z.ceil)), D], windows, sun: { dir: SUN, c: [5.6, 5.4, 4.9].map((v) => v * (grand ? 0.35 : 1)) }, spaces };
+  const split = plan.walls.find((w) => !w.normal).at, mid = new THREE.Vector3(), spaceOf = (o) => { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); return o.geometry.boundingBox.getCenter(mid).applyMatrix4(o.matrixWorld).x > split ? 1 : 0; };
+  const t = HOME.PART / 2, room = { lo: [0, 0, 0], hi: [W, C, D], windows, sun: { dir: SUN, c: [5.6, 5.4, 4.9] },
+    spaces: [{ lo: [0, 0, 0], hi: [split - t, C, D], eye: [5.7, 1.5, 3.9] }, { lo: [split + t, 0, 0], hi: [W, C, D], eye: [(split + W) / 2 + 0.2, 1.6, 4.1] }] };
   return { group: g, outer, dollHidden, room, tagOf: wallTag, spaceOf };
 }
