@@ -46,6 +46,12 @@ venv/bin/python style.py -- modern day out/modern.png 1200 800 256       # a kit
 venv/bin/python style.py -- tv-walnut day out/tv-walnut.png 1200 800 256 # a TV unit (style-tv.py adds the living room)
 ```
 
+The home page opens on the `modern` kitchen in eight of the company's door colours, `public/img/hero/<colour id>.webp`:
+
+```sh
+venv/bin/python hero-colours.py           # all eight, about 40 minutes on 4 cores
+```
+
 `export.cjs` and `export-styles.cjs` read the scene as it was before the live 3D got its own light (`createPalette` in
 `kit.js`). To export again, check out commit `750449eb` in a separate worktree, run its dev server and export from there.
 

@@ -25,6 +25,7 @@ for o in OBJ:
 exec(open('mats.py').read()); exec(open('parts.py').read())
 
 # ------------------------------------------------------------ this preset's own surfaces
+if 'cab' in OPT: DS['cabinet']=OPT['cab']; J['color']='#'+OPT['hex']; J['wood']=OPT.get('wood')=='1'; ST['finish']=OPT.get('fin','satin') # another door colour (hero-colours.py)
 C=hexc(J['color']); FIN=ST['finish']; HC=ST['handleColor']
 def lacquer(name,c,rough,coat): return surface(name,lambda b:b.n('MixRGB',i={0:ramp(b,noise(b,1.1,2),0,.3),1:c,2:tuple(x*.975 for x in c)}).outputs[0],lambda b:ramp(b,noise(b,26,3),rough*.85,rough*1.2),lambda b:(noise(b,260,2,.5),.05,.0005),.0014,Coat_Weight=coat,Coat_Roughness=.05)
 if J['wood']: M['front']={'cb-h13398':lambda:M['walnut'],'cb-u1362':lambda:wood('hl.oakfront','gen/oak.jpg',1.35,height='gen/oak_h.png')}[DS['cabinet']]()
