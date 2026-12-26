@@ -29,4 +29,4 @@ npm run dev   # http://localhost:8888  — لوحة التحكم /admin بكلم
 ## Visitors
 
 - `public/js/visits.js` counts each browser once a day (visit, designer opened, WhatsApp, call, order) with the place it came from. Only totals per day are kept, in the Blobs store `visits`; nothing about any one visitor.
-- `HK_ADMIN_PASSWORD=… node scripts/visits.mjs [from] [to]` prints them day by day. The weekly and monthly reports include them. The source `test` is for our own checks and is left out of every report.
+- `HK_ADMIN_PASSWORD=… node scripts/visits.mjs [from] [to]` prints them day by day. The weekly and monthly reports include them. It counts only on highline-kitchen.com, not on the Netlify copy. The source `test` is for our own checks and is kept apart from the days.

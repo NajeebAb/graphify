@@ -21,7 +21,8 @@ export function sourceOf({ search, referrer, ua, host }) {
 /** Counts this visit; hit(kind) counts 'whatsapp', 'call' or 'order'. Each kind counts once a day per browser. */
 export function createVisits(api, win, now = () => new Date()) {
   const { location, navigator, document } = win;
-  if (['localhost', '127.0.0.1'].includes(location.hostname) || navigator.webdriver || ROBOT.test(navigator.userAgent)) return { hit() {} };
+  // only the company domain: the Netlify copy is where the staff open the dashboard
+  if (!/^(www\.)?highline-kitchen\.com$/.test(location.hostname) || navigator.webdriver || ROBOT.test(navigator.userAgent)) return { hit() {} };
   const today = riyadh.format(now());
   let kept = null, blocked = false;
   try { kept = JSON.parse(win.localStorage.getItem(KEY)); } catch (e) { blocked = !(e instanceof SyntaxError); }

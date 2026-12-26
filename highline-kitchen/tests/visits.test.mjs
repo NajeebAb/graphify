@@ -52,8 +52,8 @@ test('what the phone keeps is only the day, the source and what was counted: no 
   assert.deepEqual([...p.kept.values()].map((x) => JSON.parse(x)), [{ d: '2026-12-26', s: 'direct', done: ['visit'] }]);
 });
 
-test('robots, test browsers and local copies are not counted', () => {
-  for (const o of [{ ua: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }, { ua: 'facebookexternalhit/1.1' }, { webdriver: true }, { location: { hostname: 'localhost' } }]) {
+test('robots, test browsers, local copies and the staff copy on Netlify are not counted', () => {
+  for (const o of [{ ua: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }, { ua: 'facebookexternalhit/1.1' }, { webdriver: true }, { location: { hostname: 'localhost' } }, { location: { hostname: 'highline-kitchen.netlify.app' } }]) {
     const p = page(o); createVisits('', p.win).hit('call'); assert.deepEqual(p.sent, [], JSON.stringify(o));
   }
 });
@@ -89,8 +89,15 @@ test('hits from elsewhere, or with anything we did not define, are dropped', asy
   assert.equal((await h(hit({ e: 'visit', s: 'direct' }, null))).status, 403);
   for (const b of ['not json', 'null', { e: 'visit' }, { e: '__proto__', s: 'direct' }, { e: 'visit', s: 'constructor' }, { e: 'x', s: 'direct' }]) assert.equal((await h(hit(b))).status, 400, JSON.stringify(b));
   assert.equal(store.m.size, 0);
-  assert.equal((await h(hit({ e: 'visit', s: 'direct' }, 'https://highline-kitchen.netlify.app'))).status, 204, 'the Netlify copy counts too');
+  assert.equal((await h(hit({ e: 'visit', s: 'direct' }, 'https://highline-kitchen.netlify.app'))).status, 403, 'only the company domain counts');
   assert.equal((await h(new Request('https://x/api/visits', { method: 'DELETE' }))).status, 405);
+});
+
+test('our own check of the live counter is kept apart, so it never looks like the first day of counting', async () => {
+  const store = memStore(), h = createVisitsHandler(store, () => 'pw', at('2026-12-26T10:00:00Z')), all = async () => (await h(read('', signToken('pw')))).json();
+  assert.equal((await h(hit({ e: 'visit', s: 'test' }))).status, 204);
+  assert.deepEqual(await all(), { days: {}, since: null }); assert.deepEqual(store.m.get('test'), { visit: { test: 1 } });
+  await h(hit({ e: 'visit', s: 'tiktok' })); assert.equal((await all()).since, '2026-12-26');
 });
 
 test('the counter is wired on the pages and the order form', () => {
