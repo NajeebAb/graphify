@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-/** Signs in with HK_ADMIN_PASSWORD → { orders(), order(id), told(id) } */
+/** Signs in with HK_ADMIN_PASSWORD → { orders(), order(id), visits(from, to), told(id) } */
 export async function connect(site = process.env.HK_SITE || 'https://highline-kitchen.netlify.app') {
   const call = async (path, init = {}) => { const r = await fetch(site + path, init); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
   const { token } = await call('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: process.env.HK_ADMIN_PASSWORD || '' }) });
@@ -10,6 +10,7 @@ export async function connect(site = process.env.HK_SITE || 'https://highline-ki
   return {
     orders: async () => (await call('/api/orders', { headers: auth })).orders,
     order: async (id) => (await call('/api/orders/' + id, { headers: auth })).order,
+    visits: (from, to) => call(`/api/visits?from=${from}&to=${to}`, { headers: auth }),
     /** Remember that the owner heard about this order. Nothing else in it changes. */
     told: (id) => call('/api/orders/' + id, { method: 'PATCH', headers: auth, body: JSON.stringify({ told: true }) }),
   };

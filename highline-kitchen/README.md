@@ -25,3 +25,8 @@ npm run dev   # http://localhost:8888  — لوحة التحكم /admin بكلم
 
 - `scripts/google-ads.mjs` holds the Jeddah search campaign (keywords, ads, extras) and checks it against Google's limits. `node scripts/google-ads.mjs <folder>` writes the file for Google Ads Editor. Everything starts paused. The file has not been tried on a real account yet.
 - Result counting (order, WhatsApp, call) is on: `googleAds` in `public/js/config.js` has the account id and one label per result. An empty id turns it off. After changing it: tests, deploy, and a new Hostinger zip.
+
+## Visitors
+
+- `public/js/visits.js` counts each browser once a day (visit, designer opened, WhatsApp, call, order) with the place it came from. Only totals per day are kept, in the Blobs store `visits`; nothing about any one visitor.
+- `HK_ADMIN_PASSWORD=… node scripts/visits.mjs [from] [to]` prints them day by day. The weekly and monthly reports include them. The source `test` is for our own checks and is left out of every report.

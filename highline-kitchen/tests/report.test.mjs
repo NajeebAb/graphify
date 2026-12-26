@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lastWeekEnd, money, monthBefore, monthReport, reportHtml, reportText, salesWorkbook, weekReport } from '../scripts/report-core.mjs';
+import { addVisits, lastWeekEnd, money, monthBefore, monthReport, reportHtml, reportText, salesWorkbook, visitLines, weekReport } from '../scripts/report-core.mjs';
 
 const now = new Date('2027-01-01T08:00:00Z'); let k = 0;
 const order = (o) => ({ id: 'HK-' + ++k, createdAt: '2026-12-10T08:00:00Z', name: 'اختبار', phone: '966500000000', city: 'جدة', status: 'new', design: { type: 'kitchen', style: 'modern' }, ...o });
@@ -62,4 +62,24 @@ test('the weekly page gives every order in full and what the staff did; the mont
   const m = reportHtml(monthReport(list, '2026-12', now)); assert.ok(!m.includes('<article>') && !m.includes('الأسبوع'));
   for (const [r2, w] of [[weekReport([], '2026-12-24', now), 'هالأسبوع'], [monthReport([], '2026-12', now), 'هالشهر']]) { const e = reportHtml(r2); assert.ok(e.includes('ما اكتمل أي طلب ' + w)); assert.ok(!/\$\{|undefined|NaN/.test(e)); }
   assert.match(reportHtml(weekReport([], '2026-12-24', now)), /ما تغيّرت حالة أي طلب هالأسبوع/);
+});
+
+const VISITS = { since: '2026-12-15', days: { '2026-12-15': { visit: { direct: 3 } }, '2026-12-18': { visit: { instagram: 9, 'google-ads': 4, test: 50 }, design: { instagram: 5 }, whatsapp: { instagram: 2, test: 1 } }, '2026-12-24': { visit: { instagram: 2 }, call: { 'google-ads': 1 }, order: { instagram: 1 } }, '2026-12-25': { visit: { direct: 100 } } } };
+test('the week says how many came to the site, from where and what they did; our own checks are left out', () => {
+  const r = addVisits(weekReport([], '2026-12-24', now), { ...VISITS, since: '2026-12-10' });
+  assert.deepEqual(r.visits, { count: 15, before: 3, sources: [['إنستقرام', 11], ['إعلانات قوقل', 4]], design: 5, whatsapp: 2, call: 1, order: 1, started: '' });
+  const h = reportHtml(r); for (const part of ['زوار الموقع', '<b>15</b> زيارة', 'أكثر بـ 12 من الأسبوع اللي قبله', 'إنستقرام <b>11</b>', 'فتحوا المصمم <b>5</b>', 'ضغطوا واتساب <b>2</b>', 'ضغطوا اتصال <b>1</b>']) assert.ok(h.includes(part), part);
+  assert.match(reportText(r), /الزيارات: 15 \(الأسبوع اللي قبله: 3\)/);
+});
+
+test('a counter that began in the middle of the period, or not at all, is said, not shown as few visitors', () => {
+  assert.equal(addVisits(weekReport([], '2026-12-17', now), VISITS).visits.started, '2026-12-15'); assert.match(reportHtml(addVisits(weekReport([], '2026-12-17', now), VISITS)), /بدأ العد يوم 15 ديسمبر/);
+  assert.ok(!reportHtml(addVisits(weekReport([], '2026-12-24', now), { ...VISITS, since: '2026-12-18', days: { '2026-12-18': VISITS.days['2026-12-18'] } })).includes('أكثر بـ'), 'no comparison with days that were never counted');
+  for (const v of [{ since: null, days: {} }, { since: '2027-01-01', days: {} }]) assert.match(reportHtml(addVisits(weekReport([], '2026-12-24', now), v)), /عدّاد الزوار ما بدأ/);
+  assert.ok(!reportHtml(weekReport([], '2026-12-24', now)).includes('زوار الموقع'), 'without the numbers nothing is claimed');
+  const m = addVisits(monthReport([], '2026-12', now), VISITS); assert.equal(m.visits.count, 118); assert.ok(!reportHtml(m).includes('الأسبوع'));
+});
+
+test('the numbers of each day can be read out in a line', () => {
+  assert.deepEqual(visitLines(VISITS.days).slice(1, 3), ['2026-12-18: 13 زيارة | إنستقرام 9، إعلانات قوقل 4 | المصمم 5، واتساب 2، اتصال 0، طلب 0', '2026-12-24: 2 زيارة | إنستقرام 2 | المصمم 0، واتساب 0، اتصال 1، طلب 1']);
 });

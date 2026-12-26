@@ -1,6 +1,7 @@
 // Shared behaviour for every public page: contact links from CONFIG, header, mobile menu, scroll reveals.
 import { CONFIG } from './config.js';
 import { createAds, clickKind } from './ads.js';
+import { createVisits } from './visits.js';
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -10,7 +11,8 @@ const ext = (a, href) => { a.href = href; a.target = '_blank'; a.rel = 'noopener
 
 // ad results: a click on our WhatsApp or phone number (the order itself is reported by the design page)
 export const ads = createAds(CONFIG.googleAds, window, document);
-addEventListener('click', (e) => { const k = clickKind(e.target.closest?.('a')?.href, CONFIG.whatsapp); if (k) ads.track(k); }, { capture: true });
+export const visits = createVisits(CONFIG.api, window);
+addEventListener('click', (e) => { const k = clickKind(e.target.closest?.('a')?.href, CONFIG.whatsapp); if (k) { ads.track(k); visits.hit(k); } }, { capture: true });
 
 // contact data
 $$('[data-wa]').forEach((a) => ext(a, waLink(a.dataset.wa || DEFAULT_WA)));

@@ -4,11 +4,11 @@ import { verifyToken, checkPassword, signToken } from './auth.mjs';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const ID_RE = /^HK-\d{6}-[A-Z0-9]{4}$/;
-// The site may also be served from the company domain on other hosting; only placing an order is allowed from there.
-const ORDER_ORIGINS = new Set(['https://highline-kitchen.com', 'https://www.highline-kitchen.com']);
+// The site may also be served from the company domain on other hosting; only placing an order and counting a visit are allowed from there.
+export const SITE_ORIGINS = new Set(['https://highline-kitchen.com', 'https://www.highline-kitchen.com']);
 const corsFor = (req) => {
   const origin = req.headers.get('origin');
-  return ORDER_ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : null;
+  return SITE_ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : null;
 };
 
 /** Is this request from someone who signed in to the dashboard? */

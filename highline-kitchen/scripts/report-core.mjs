@@ -12,12 +12,12 @@ const shift = (d, n) => new Date(Date.parse(d + 'T12:00Z') + n * DAY).toISOStrin
 const long = (d, year = true) => `${+d.slice(8, 10)} ${NAMES[+d.slice(5, 7) - 1]}${year ? ' ' + d.slice(0, 4) : ''}`;
 
 /** What a report covers: which days are in it, which came before, and how to say it. */
-const monthPeriod = (m) => ({ has: (iso) => day(iso).slice(0, 7) === m, prior: (iso) => day(iso).slice(0, 7) === monthBefore(m), name: monthName(m), file: monthName(m).replace(' ', '-'),
+const monthPeriod = (m) => ({ from: m + '-01', to: m + '-31', priorFrom: monthBefore(m) + '-01', has: (iso) => day(iso).slice(0, 7) === m, prior: (iso) => day(iso).slice(0, 7) === monthBefore(m), name: monthName(m), file: monthName(m).replace(' ', '-'),
   of: 'الشهر', this: 'هالشهر', prev: 'الشهر اللي قبله', none: 'ما فيه شهر قبله للمقارنة', older: 'من شهور قبل' });
 /** The working week, Friday to Thursday, named by its last day (YYYY-MM-DD). */
 const weekPeriod = (last) => {
   const from = shift(last, -6), within = (a, b) => (iso) => { const d = day(iso); return d >= a && d <= b; };
-  return { week: true, has: within(from, last), prior: within(shift(last, -13), shift(last, -7)), name: `الأسبوع من ${long(from, from.slice(0, 4) !== last.slice(0, 4))} إلى ${long(last)}`, file: `أسبوع-${last}`,
+  return { week: true, from, to: last, priorFrom: shift(last, -13), has: within(from, last), prior: within(shift(last, -13), shift(last, -7)), name: `الأسبوع من ${long(from, from.slice(0, 4) !== last.slice(0, 4))} إلى ${long(last)}`, file: `أسبوع-${last}`,
     of: 'الأسبوع', this: 'هالأسبوع', prev: 'الأسبوع اللي قبله', none: 'ما فيه أسبوع قبله للمقارنة', older: 'من أسابيع قبل' };
 };
 /** The last Thursday that is over. */
@@ -75,6 +75,32 @@ function periodReport(orders, period, now = new Date()) {
   return { period, got, moved, before, byStatus, byType, byCity: count(got.map((o) => o.city)), reply, follow, done, sales, odd, unpriced: done.filter((d) => !d.price), cancelled: orders.filter((o) => o.status === 'cancelled' && period.has(since(o))).length, coming };
 }
 
+// ---------- visitors of the site (totals per day, see netlify/lib/visits.mjs) ----------
+const SOURCE = { 'google-ads': 'إعلانات قوقل', google: 'بحث قوقل', instagram: 'إنستقرام', tiktok: 'تيك توك', snapchat: 'سناب', facebook: 'فيسبوك', x: 'إكس', other: 'مواقع ثانية', direct: 'فتحوا الرابط مباشرة' };
+function visitTotals(days) {
+  const sum = {}, src = {};
+  for (const d of days) for (const [kind, by] of Object.entries(d)) for (const [s, v] of Object.entries(by)) if (SOURCE[s]) { sum[kind] = (sum[kind] || 0) + v; if (kind === 'visit') src[s] = (src[s] || 0) + v; }
+  return { count: sum.visit || 0, sources: Object.entries(src).sort((a, b) => b[1] - a[1]).map(([s, v]) => [SOURCE[s], v]), design: sum.design || 0, whatsapp: sum.whatsapp || 0, call: sum.call || 0, order: sum.order || 0 };
+}
+/** Adds the visitors to a report. Days before the counter began are never compared with. */
+export function addVisits(r, { days, since }) {
+  const { from, to, priorFrom } = r.period, pick = (a, z) => Object.keys(days).filter((d) => d >= a && d <= z).map((d) => days[d]);
+  if (!since || since > to) return { ...r, visits: null };
+  return { ...r, visits: { ...visitTotals(pick(from, to)), before: since <= priorFrom ? visitTotals(pick(priorFrom, shift(from, -1))).count : null, started: since > from ? since : '' } };
+}
+/** Every day in one line, for a quick answer. */
+export const visitLines = (days) => Object.keys(days).sort().map((d) => { const v = visitTotals([days[d]]);
+  return `${d}: ${v.count} زيارة | ${v.sources.map(([s, x]) => `${s} ${x}`).join('، ') || '-'} | المصمم ${v.design}، واتساب ${v.whatsapp}، اتصال ${v.call}، طلب ${v.order}`; });
+
+const compared = (now, before, p) => (now === before ? `مثل ${p.prev}` : `${now > before ? 'أكثر' : 'أقل'} بـ ${Math.abs(now - before)} من ${p.prev}`);
+function visitsHtml(r) {
+  if (r.visits === undefined) return '';
+  const v = r.visits, li = (l) => l.map(([k, x]) => `${k} <b>${x}</b>`).join(' • ');
+  if (!v) return '<section><h2>زوار الموقع</h2><p class="l">عدّاد الزوار ما بدأ في هالفترة</p></section>';
+  const note = v.started ? ` <small>بدأ العد يوم ${long(v.started, false)}</small>` : v.before === null ? '' : ` <small>${compared(v.count, v.before, r.period)}</small>`;
+  return `<section><h2>زوار الموقع</h2><p class="l"><b>${v.count}</b> زيارة${note}${v.count ? `: ${li(v.sources)}` : ''}</p><p class="l">${li([['فتحوا المصمم', v.design], ['ضغطوا واتساب', v.whatsapp], ['ضغطوا اتصال', v.call], ['أرسلوا طلب', v.order]])}</p></section>`;
+}
+
 const n = (v) => Math.round(v).toLocaleString('en-US');
 /** The month's finished orders with the prices the staff wrote. */
 export function salesWorkbook(r) {
@@ -106,7 +132,7 @@ export function reportHtml(r, logo = '', pics = {}) {
   const most = Math.max(1, ...r.byStatus.map((s) => s[1])), late = r.follow.length, SHOW = 10;
   const tile = (v, l, s = '') => `<div class="t"><b>${v}</b><span>${l}</span><small>${s}</small></div>`;
   const older = r.done.filter((d) => !r.got.includes(d.o)).length, ended = [older && `منها ${older} ${p.older}`, r.cancelled && `وانلغى ${r.cancelled}`].filter(Boolean).join('، ');
-  const diff = !r.before ? p.none : r.got.length === r.before ? `مثل ${p.prev}` : `${r.got.length > r.before ? 'أكثر' : 'أقل'} بـ ${Math.abs(r.got.length - r.before)} من ${p.prev}`;
+  const diff = !r.before ? p.none : compared(r.got.length, r.before, p);
   const list = (l) => l.slice(0, 4).map(([k, v]) => `${esc(k)} <b>${v}</b>`).join(' • ') || '-';
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير ${p.name}</title>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><style>
@@ -119,6 +145,7 @@ p.l{margin-bottom:5px}table{width:100%;border-collapse:collapse;font-size:12px}t
 em{font-style:normal;font-weight:700;font-size:11px;border-radius:99px;padding:2px 10px;white-space:nowrap}.l small{color:#6c6761}h2.new{break-before:page;margin-top:0}article{display:flex;gap:16px;border:1px solid #e3ddd3;border-radius:14px;padding:13px;margin-bottom:11px;break-inside:avoid}article img{width:205px;max-height:250px;object-fit:cover;border-radius:9px;align-self:flex-start}article>div{flex:1}h3{font:700 16px/1.5 Alexandria,sans-serif;display:flex;gap:9px;align-items:center}.id{font-weight:700}.id span{color:#6c6761;font-weight:400;font-size:11px;direction:ltr;unicode-bidi:isolate}dl{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;margin:6px 0 0}dt{color:#6c6761}dd{margin:0;white-space:pre-line}</style></head><body>
 <header>${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>تقرير ${p.name}</h1><p>طلبات موقع هاي لاين للمطابخ</p></div></header>
 <div class="k">${tile(r.got.length, 'طلب جديد', diff)}${tile(r.sales.done, 'طلب مكتمل', ended || 'ما فيه طلبات ملغية')}${tile(r.reply.known ? span(r.reply.hours) : '-', 'متوسط أول رد', r.reply.known ? `${r.reply.inTime} من ${r.reply.known} خلال ${PROMISE} ساعة` : 'ما فيه ردود مسجّلة')}${tile(late, 'يحتاج متابعة', late ? 'التفاصيل تحت' : 'كل الطلبات ماشية')}</div>
+${visitsHtml(r)}
 <div class="two"><section><h2>وين وصلت طلبات ${p.of}</h2>${r.byStatus.map(([l, v]) => `<div class="b"><span>${l}</span><i style="--w:${v / most}">${v}</i></div>`).join('')}</section>
 <section><h2>وش يطلبون ومن وين</h2><p class="l">${list(r.byType)}</p><p class="l">${list(r.byCity)}</p><h2>المبيعات</h2>${r.sales.done ? `<p class="l">المجموع <b>${n(r.sales.price)} ريال</b> من ${r.sales.priced} طلب</p><p class="l">المدفوع <b>${n(r.sales.paid)}</b> • الباقي <b>${n(r.sales.left)}</b></p>${r.unpriced.length ? `<p class="l">بدون سعر: ${r.unpriced.map((d) => esc(d.o.name)).join('، ')}</p>` : ''}${r.odd.length ? `<p class="l">راجعوا السعر: ${r.odd.map((d) => esc(d.o.name)).join('، ')}</p>` : ''}` : `<p class="l">ما اكتمل أي طلب ${p.this}</p>`}</section></div>
 <section><h2>اسأل الموظفين عن هالطلبات</h2>${late ? `<table><tr><th>العميل</th><th>رقم الطلب</th><th>المطلوب</th><th>السبب</th><th>من متى</th></tr>${r.follow.slice(0, SHOW).map((f) => `<tr><td><b>${esc(f.o.name)}</b>، ${esc(f.o.city)}</td><td class="i">${f.o.id}</td><td>${wanted(f.o)}</td><td>${f.why}</td><td class="d">${days(f.days)}</td></tr>`).join('')}</table>${late > SHOW ? `<p class="more">و${late - SHOW} غيرها</p>` : ''}` : '<p class="ok">ما فيه طلب متأخر، كل الطلبات متابَعة.</p>'}</section>
@@ -127,7 +154,7 @@ em{font-style:normal;font-weight:700;font-size:11px;border-radius:99px;padding:2
 
 /** The same in a few lines of text. */
 export function reportText(r) {
-  return [`تقرير ${r.period.name}`, `طلبات جديدة: ${r.got.length} (${r.period.prev}: ${r.before})`, `مكتمل: ${r.sales.done} | ملغي: ${r.cancelled}`,
+  return [`تقرير ${r.period.name}`, `طلبات جديدة: ${r.got.length} (${r.period.prev}: ${r.before})`, ...(r.visits ? [`الزيارات: ${r.visits.count}${r.visits.before === null ? '' : ` (${r.period.prev}: ${r.visits.before})`}`] : []), `مكتمل: ${r.sales.done} | ملغي: ${r.cancelled}`,
     `أول رد: ${r.reply.known ? `${span(r.reply.hours)} بالمتوسط، ${r.reply.inTime} من ${r.reply.known} خلال ${PROMISE} ساعة` : 'ما فيه'}`,
     `المبيعات: ${n(r.sales.price)} | المدفوع: ${n(r.sales.paid)} | الباقي: ${n(r.sales.left)} | بدون سعر: ${r.unpriced.length} | سعر يحتاج مراجعة: ${r.odd.length}`,
     `يحتاج متابعة: ${r.follow.length}`, ...r.follow.map((f) => `- ${f.o.name} (${f.o.id}): ${f.why}، ${days(f.days)}`)].join('\n');
