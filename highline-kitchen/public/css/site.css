@@ -23,6 +23,8 @@ h1, h2, h3, h4 { font-family: var(--font-h); line-height: 1.3; margin: 0; letter
 p { margin: 0; }
 .wrap { width: min(1240px, 100% - 48px); margin-inline: auto; }
 .ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.skip { position: fixed; top: 10px; inset-inline-start: 10px; z-index: 120; padding: 12px 20px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 700; transform: translateY(-80px); }
+.skip:focus { transform: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- whole-home 3D promo (home page) ---------- */
@@ -49,7 +51,7 @@ p { margin: 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; cursor: pointer; border-radius: 999px; padding: 14px 26px; font-weight: 700; font-size: .98rem; line-height: 1.2; transition: transform .25s var(--ease), box-shadow .25s, background .25s, color .25s, border-color .25s; white-space: nowrap; position: relative; overflow: hidden; }
 .btn .ic { width: 20px; height: 20px; }
 .btn:hover { transform: translateY(-2px); }
-.btn:active { transform: translateY(0); }
+.btn:active, .mbar a:active { transform: scale(.97); }
 .btn-red { background: var(--red); color: #fff; box-shadow: 0 14px 30px -12px rgba(227, 30, 37, .75); }
 .btn-red:hover { background: var(--red-600); }
 .btn-red::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%); transform: translateX(120%); transition: transform .8s var(--ease); }
@@ -102,11 +104,11 @@ p { margin: 0; }
 .header-actions { display: flex; align-items: center; gap: 12px; }
 .header-phone { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .95rem; opacity: .9; direction: ltr; }
 .header-phone .ic { width: 18px; height: 18px; }
-.burger { display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06); cursor: pointer; place-items: center; color: #fff; }
-.burger span { display: block; width: 20px; height: 2px; background: currentColor; margin: 4px auto; border-radius: 2px; transition: transform .3s, opacity .3s; }
-.menu-open .burger span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.burger { display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06); cursor: pointer; place-content: center; gap: 6px; color: #fff; }
+.burger span { display: block; width: 20px; height: 2px; background: currentColor; border-radius: 2px; transition: transform .3s, opacity .3s; }
+.menu-open .burger span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
 .menu-open .burger span:nth-child(2) { opacity: 0; }
-.menu-open .burger span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+.menu-open .burger span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
 
 /* ---------- footer ---------- */
 .footer { background: var(--ink); color: rgba(255, 255, 255, .7); padding: 80px 0 0; }
@@ -117,7 +119,7 @@ p { margin: 0; }
 .footer .brand { color: #fff; margin-bottom: 18px; }
 .footer-about { font-size: .95rem; max-width: 340px; }
 .socials { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
-.socials a { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); transition: background .25s, transform .25s; color: #fff; }
+.socials a { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); transition: background .25s, transform .25s; color: #fff; }
 .socials a:hover { background: var(--red); transform: translateY(-3px); }
 .socials .ic { width: 19px; height: 19px; }
 .foot-contact li { display: flex; gap: 10px; align-items: flex-start; }
@@ -157,6 +159,7 @@ p { margin: 0; }
 .dlg-icon .ic { width: 36px; height: 36px; stroke-width: 2.4; }
 
 /* ---------- responsive (shared) ---------- */
+@keyframes menu-in { from { opacity: 0; transform: translateY(20px); } }
 @media (max-width: 1320px) { /* seven menu links: tighter, and the number moves to the contact section */
   .header-in { gap: 18px; }
   .nav { gap: 2px; }
@@ -170,16 +173,28 @@ p { margin: 0; }
 @media (max-width: 920px) {
   :root { --header: 68px; }
   .burger { display: grid; margin-inline-start: auto; }
-  .nav { position: fixed; inset: var(--header) 0 auto; flex-direction: column; background: rgba(15, 16, 17, .97); backdrop-filter: blur(14px); padding: 18px 24px 28px; gap: 4px; transform: translateY(-12px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; margin: 0; }
-  .nav a { padding: 14px 12px; font-size: 1.08rem; border-bottom: 1px solid rgba(255, 255, 255, .06); border-radius: 0; }
-  .menu-open .nav { opacity: 1; transform: none; pointer-events: auto; }
+  /* the menu fills the screen under the header; the call / WhatsApp / 3D bar stays on top of it */
+  .nav { position: fixed; inset: var(--header) 0 auto; height: calc(100vh - var(--header)); height: calc(100dvh - var(--header)); overflow-y: auto; overscroll-behavior: contain; flex-direction: column; background: #0f1011; padding: 12px 24px calc(100px + env(safe-area-inset-bottom)); gap: 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; margin: 0; }
+  .nav a { padding: 15px 4px; font: 600 1.3rem/1.5 var(--font-h); border-bottom: 1px solid rgba(255, 255, 255, .1); border-radius: 0; opacity: 1; }
+  .nav a:hover, .nav a.active { background: none; }
+  .nav a.active { box-shadow: inset 3px 0 0 var(--red); padding-inline-start: 16px; } /* the page is right-to-left: see the rtl line below */
+  [dir='rtl'] .nav a.active { box-shadow: inset -3px 0 0 var(--red); }
+  .menu-open { overflow: hidden; }
+  .menu-open .nav { opacity: 1; visibility: visible; transition: opacity .3s; }
+  .menu-open .nav a { animation: menu-in .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  .menu-open .mbar { z-index: 61; }
   .header-actions .btn { display: none; }
   .section { padding: 80px 0; }
   .wa-float, .call-float { display: none; }
   .mbar { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; position: fixed; inset: auto 0 0; z-index: 58; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(15, 16, 17, .94); backdrop-filter: blur(14px); border-top: 1px solid rgba(255, 255, 255, .08); }
   .mbar a { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 12px 6px; border-radius: 14px; font-weight: 700; font-size: .9rem; color: #fff; background: rgba(255, 255, 255, .08); }
   .mbar a .ic { width: 19px; height: 19px; }
-  .mbar .m-wa { background: #1fae5b; }
+  .mbar .m-wa { background: #167a40; } /* white text needs the deeper green to be readable */
+  .mbar a { min-height: 48px; transition: transform .2s var(--ease); }
+  .footer ul { gap: 0; }
+  .footer ul a, .copy a { display: inline-flex; align-items: center; min-height: 44px; }
+  .foot-contact li { align-items: center; min-height: 44px; }
+  .foot-contact .ic { margin-top: 0; }
   .mbar .m-3d { background: var(--red); }
   body { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 }
@@ -187,6 +202,10 @@ p { margin: 0; }
   .wrap { width: min(1240px, 100% - 36px); }
   body { font-size: 16px; }
   .footer-grid { grid-template-columns: 1fr; gap: 32px; }
+  .footer-grid > div:nth-child(2) ul { grid-template-columns: 1fr 1fr; column-gap: 16px; }
   .brand img { width: 38px; }
+  .mbar a { white-space: nowrap; }
   .brand-text b { font-size: 1.02rem; }
 }
+@media (prefers-reduced-motion: reduce) { .menu-open .nav a { animation: none; } .btn, .mbar a { transition: none; } }
+@media (max-width: 380px) { .mbar { gap: 6px; padding-inline: 8px; } .mbar a { font-size: .82rem; gap: 5px; padding-inline: 4px; } .mbar a .ic { width: 17px; height: 17px; } }

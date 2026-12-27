@@ -48,6 +48,40 @@ for (const box of $$('[data-swatches]')) {
       make('img', { loading: 'lazy', src: c.img, alt: '', width: 320, height: 320 }), make('b', { textContent: c.nameAr }), make('bdi', { textContent: c.code }))));
 }
 
+// ---------- sideways strips on the phone: a thin bar shows there is more and how far along you are ----------
+for (const strip of $$('.run, .samples')) {
+  const thumb = make('i'), bar = make('div', { className: 'strip-bar', ariaHidden: 'true' }, thumb);
+  strip.after(bar);
+  const place = () => {
+    const all = strip.scrollWidth, seen = strip.clientWidth;
+    bar.hidden = all <= seen + 4;
+    thumb.style.width = `${(seen / all) * 100}%`;
+    thumb.style.transform = `translateX(${(strip.scrollLeft / seen) * 100}%)`; // right-to-left pages scroll towards negative numbers
+  };
+  strip.addEventListener('scroll', () => requestAnimationFrame(place), { passive: true });
+  new ResizeObserver(place).observe(strip);
+}
+
+// ---------- the promise line: words light up in reading order as it passes the middle of the screen ----------
+const promise = $('#promise');
+if (promise && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const words = $$('b', promise).flatMap((line) => {
+    const row = line.textContent.trim().split(/\s+/).map((w) => make('span', { textContent: w, className: 'off' }));
+    line.replaceChildren(...row.flatMap((w) => [w, ' ']));
+    return row;
+  });
+  let queued = false;
+  const light = () => {
+    queued = false;
+    const r = promise.getBoundingClientRect(), from = innerHeight * .88, to = innerHeight * .5;
+    const lit = Math.ceil(words.length * (from - r.top) / (from - to + r.height * .4));
+    words.forEach((w, i) => { if (i < lit) w.classList.remove('off'); }); // once lit, a word stays lit
+    if (lit >= words.length) removeEventListener('scroll', onScroll);
+  };
+  const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(light); } };
+  addEventListener('scroll', onScroll, { passive: true }); light();
+}
+
 // ---------- map (loaded only when near the viewport) ----------
 const map = $('#mapFrame');
 if (map) new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { map.src = CONFIG.mapEmbed; o.disconnect(); } }, { rootMargin: '400px' }).observe(map);

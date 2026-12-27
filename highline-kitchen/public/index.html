@@ -16,6 +16,7 @@
   <link rel="icon" href="/img/site/icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/img/site/icon-180.png">
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "HomeAndConstructionBusiness", "name": "هاي لاين للمطابخ", "alternateName": "HighLine Kitchen", "url": "https://highline-kitchen.com/", "logo": "https://highline-kitchen.com/img/site/icon-192.png", "image": "https://highline-kitchen.com/img/site/hero-1.webp", "description": "تصميم وتصنيع وتركيب المطابخ والدواليب ووحدات التلفزيون في جدة.", "telephone": "+966506573897", "email": "Info@highline-kitchen.com", "address": {"@type": "PostalAddress", "streetAddress": "شارع قريش، حي السلامة", "addressLocality": "جدة", "addressCountry": "SA"}, "geo": {"@type": "GeoCoordinates", "latitude": 21.5970735, "longitude": 39.1583165}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"], "opens": "09:00", "closes": "12:00"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"], "opens": "17:00", "closes": "22:30"}], "sameAs": ["https://www.instagram.com/highline_kitchen", "https://www.tiktok.com/@highline.kitchen", "https://www.snapchat.com/add/highlinekitchen", "https://x.com/HighlineKitchen", "https://www.facebook.com/profile.php?id=61560584368715", "https://www.linkedin.com/company/highline-kitchen/"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "كم مدة الضمان؟", "acceptedAnswer": {"@type": "Answer", "text": "25 سنة على فل الألمنيوم والفوم بورد، و15 سنة على خشب التشيبورد، و15 سنة على الرخام الصناعي الصلد، وخدمة مجانية لمدة عامين. المدة المعتمدة هي المكتوبة في عرض السعر أو العقد."}}, {"@type": "Question", "name": "أي خامة أختار؟", "acceptedAnswer": {"@type": "Answer", "text": "فل الألمنيوم والفوم بورد ضد الماء والرطوبة ولا تصدأ، وتتحمل الأرفف حتى 150 كيلو. خشب التشيبورد مقاوم ومعالج ضد الحشرات والعفن، ويتحمل حتى 100 كيلو للكابينة."}}, {"@type": "Question", "name": "كيف أعرف السعر؟", "acceptedAnswer": {"@type": "Answer", "text": "نعطيك عرض سعر على مقاس مطبخك والخامة اللي تختارها. أرسل لنا تصميمك من الموقع، أو اطلب زيارة قياس."}}, {"@type": "Question", "name": "لازم أصمّم من الموقع قبل ما أكلّمكم؟", "acceptedAnswer": {"@type": "Answer", "text": "لا، التصميم من الموقع اختياري. تقدر تكلّمنا مباشرة، ونزورك ونأخذ المقاسات ونجهّز لك الخطة."}}, {"@type": "Question", "name": "التصميم بالـ 3D عليه رسوم؟", "acceptedAnswer": {"@type": "Answer", "text": "لا، مجاني على جوالك أو كمبيوترك، بدون تسجيل ولا تحميل. ولما ترسله يوصل لفريقنا مع طلبك."}}, {"@type": "Question", "name": "اللون في الشاشة نفس اللون الحقيقي؟", "acceptedAnswer": {"@type": "Answer", "text": "الألوان في الموقع مضبوطة على صور العينات، والشاشات تختلف. كل لون له عينة في معرضنا بنفس الرمز، فتأكد منها قبل ما تعتمد."}}, {"@type": "Question", "name": "تسوون غير المطابخ؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم: دواليب وغرف ملابس، ووحدات تلفزيون ومكتبات، ومغاسل ووحدات حمّام، ورخام وأسطح."}}]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -25,6 +26,7 @@
   <link rel="stylesheet" href="/css/home.css">
 </head>
 <body class="home">
+  <a class="skip" href="#top">تخطَّ إلى المحتوى</a>
   <header class="site-header solid" id="header">
     <div class="wrap header-in">
       <a href="/" class="brand" aria-label="هاي لاين للمطابخ">
@@ -48,7 +50,7 @@
     </div>
   </header>
 
-  <main id="top">
+  <main id="top" tabindex="-1">
     <!-- HERO: the same kitchen in the company's own colours. Pictures: scripts/photoreal/hero-colours.py -->
     <section class="hero" aria-label="هاي لاين للمطابخ">
       <h1 class="hero-title">مطابخ ودواليب على مقاس بيتك في جدة</h1>
@@ -70,7 +72,7 @@
         </fieldset>
         <div class="stage-info">
           <p aria-live="polite"><b id="frontName">أخضر زيتي غامق</b> <bdi id="frontCode">U645 ST9</bdi></p>
-          <a id="frontLink" href="/design?style=modern&amp;cabinet=cb-u645" class="link-arrow">كمّل التصميم بهذا اللون<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a>
+          <a id="frontLink" href="/design?style=modern&amp;cabinet=cb-u645" class="link-arrow">كمّل <span class="wide">التصميم </span>بهذا اللون<svg class="ic"><use href="/img/icons.svg#i-arrow"/></svg></a>
         </div>
       </div>
 
@@ -107,6 +109,11 @@
           <button type="button" class="panel reel" data-src="/video/kitchen-marble.mp4"><img src="/video/kitchen-marble.jpg" alt="" loading="lazy" width="480" height="854"><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="cap"><span class="sr-only">شغّل الفيديو: </span>جولة في المطبخ الكريمي</span></button>
         </div>
       </div>
+    </section>
+
+    <!-- PROMISE: one large line that lights up word by word while scrolling (home.js) -->
+    <section class="promise dark" aria-label="باختصار">
+      <p class="wrap" id="promise"><b>اختر اللون بيدك.</b> <b>شوف مطبخك قبل ما يتنفّذ.</b> <b>وخلّ القياس والتصنيع والتركيب علينا.</b></p>
     </section>
 
     <!-- WHAT WE MAKE -->
@@ -269,6 +276,26 @@
             <li>إرشادات العناية والاستخدام لتدوم أناقة مطبخك</li>
           </ul>
           <p class="note">تختلف مدة الضمان حسب نوع الخامة والشركة المصنعة، وتُعتمد المدة الموضحة في عرض السعر أو العقد. <a data-link="warranty">اقرأ سياسة الضمان كاملة</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUESTIONS: every answer repeats something already stated on the site -->
+    <section class="section" id="faq">
+      <div class="wrap faq">
+        <div class="head">
+          <h2>أسئلة تتكرر علينا</h2>
+          <p>ما لقيت سؤالك؟ أرسله واتساب.</p>
+          <a class="btn btn-line" data-wa="السلام عليكم، عندي سؤال عن مطابخ هاي لاين"><svg class="ic"><use href="/img/icons.svg#i-whatsapp"/></svg>اسألنا</a>
+        </div>
+        <div class="faq-list">
+          <details name="faq" open><summary>كم مدة الضمان؟</summary><div><p>25 سنة على فل الألمنيوم والفوم بورد، و15 سنة على خشب التشيبورد، و15 سنة على الرخام الصناعي الصلد، وخدمة مجانية لمدة عامين. المدة المعتمدة هي المكتوبة في عرض السعر أو العقد.</p><p><a class="more" data-link="warranty">اقرأ سياسة الضمان كاملة</a></p></div></details>
+          <details name="faq"><summary>أي خامة أختار؟</summary><div><p>فل الألمنيوم والفوم بورد ضد الماء والرطوبة ولا تصدأ، وتتحمل الأرفف حتى 150 كيلو. خشب التشيبورد مقاوم ومعالج ضد الحشرات والعفن، ويتحمل حتى 100 كيلو للكابينة.</p><p><a class="more" href="#materials">قارن الخامات والألوان</a></p></div></details>
+          <details name="faq"><summary>كيف أعرف السعر؟</summary><div><p>نعطيك عرض سعر على مقاس مطبخك والخامة اللي تختارها. أرسل لنا تصميمك من الموقع، أو اطلب زيارة قياس.</p><p><a class="more" href="/design#order">اطلب عرض سعر</a></p></div></details>
+          <details name="faq"><summary>لازم أصمّم من الموقع قبل ما أكلّمكم؟</summary><div><p>لا، التصميم من الموقع اختياري. تقدر تكلّمنا مباشرة، ونزورك ونأخذ المقاسات ونجهّز لك الخطة.</p></div></details>
+          <details name="faq"><summary>التصميم بالـ 3D عليه رسوم؟</summary><div><p>لا، مجاني على جوالك أو كمبيوترك، بدون تسجيل ولا تحميل. ولما ترسله يوصل لفريقنا مع طلبك.</p><p><a class="more" href="/design">صمّم مطبخك الآن</a></p></div></details>
+          <details name="faq"><summary>اللون في الشاشة نفس اللون الحقيقي؟</summary><div><p>الألوان في الموقع مضبوطة على صور العينات، والشاشات تختلف. كل لون له عينة في معرضنا بنفس الرمز، فتأكد منها قبل ما تعتمد.</p></div></details>
+          <details name="faq"><summary>تسوون غير المطابخ؟</summary><div><p>نعم: دواليب وغرف ملابس، ووحدات تلفزيون ومكتبات، ومغاسل ووحدات حمّام، ورخام وأسطح.</p><p><a class="more" href="#services">شوف وش نصنع</a></p></div></details>
         </div>
       </div>
     </section>

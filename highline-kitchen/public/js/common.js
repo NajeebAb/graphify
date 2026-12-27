@@ -46,12 +46,16 @@ if (header && !header.classList.contains('solid')) {
 }
 
 // mobile menu
-const burger = $('#burger');
-burger?.addEventListener('click', () => {
-  const open = document.body.classList.toggle('menu-open');
-  burger.setAttribute('aria-expanded', String(open));
-});
-$('#nav')?.addEventListener('click', (e) => { if (e.target.closest('a')) { document.body.classList.remove('menu-open'); burger?.setAttribute('aria-expanded', 'false'); } });
+const burger = $('#burger'), menu = $('#nav');
+const setMenu = (open) => {
+  document.body.classList.toggle('menu-open', open);
+  burger?.setAttribute('aria-expanded', String(open)); burger?.setAttribute('aria-label', open ? 'إغلاق القائمة' : 'القائمة');
+};
+if (menu) [...menu.children].forEach((a, i) => a.style.setProperty('--i', Math.min(i, 8)));
+burger?.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+menu?.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); burger?.focus(); } });
+matchMedia('(min-width: 921px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
 
 // reveal on scroll (+ stagger children of [data-stagger])
 $$('[data-stagger]').forEach((g) => [...g.querySelectorAll('[data-reveal]')].forEach((el, i) => el.style.setProperty('--d', `${Math.min(i, 8) * 0.09}s`)));
@@ -63,7 +67,7 @@ const links = $$('#nav a[href^="#"]');
 const spied = links.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
 if (spied.length) {
   const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
-    if (e.isIntersecting) links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    if (e.isIntersecting) links.forEach((a) => { const on = a.getAttribute('href') === '#' + e.target.id; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   }), { rootMargin: '-45% 0px -50% 0px' });
   spied.forEach((s) => spy.observe(s));
 }
